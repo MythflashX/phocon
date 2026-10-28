@@ -1,0 +1,3 @@
+# Tools for building the cookbook PDF (book/build.py).
+typst==0.15.0
+pypdf==6.1.1
