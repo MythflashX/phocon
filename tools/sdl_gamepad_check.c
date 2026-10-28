@@ -1,7 +1,8 @@
 /* Prints what SDL3 (the library most Linux games use) sees: gamepads being
  * added or removed, the mapping SDL chose, and every button press.
  *
- * Build: gcc tools/sdl_gamepad_check.c -o sdl_gamepad_check $(pkg-config --cflags --libs sdl3)
+ * Build: gcc tools/sdl_gamepad_check.c -o sdl_gamepad_check \
+ *            $(pkg-config --cflags --libs sdl3)
  * Run:   ./sdl_gamepad_check        (watches for 30 seconds)
  */
 #include <SDL3/SDL.h>
