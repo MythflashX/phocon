@@ -119,8 +119,18 @@
 #include "chapters/03-uinput.typ"
 #include "chapters/04-gamepad-vs-keyboard.typ"
 #include "chapters/05-networking.typ"
+#include "chapters/06-protocol.typ"
+#include "chapters/07-touch-to-event.typ"
 
 #part[Build the Linux Receiver]
 #include "chapters/10-environment.typ"
 #include "chapters/11-websocket-server.typ"
 #include "chapters/12-virtual-gamepad.typ"
+#include "chapters/13-validation.typ"
+#include "chapters/14-server-gamepad.typ"
+
+#part[Build the Android App]
+#include "chapters/20-flutter-setup.typ"
+#include "chapters/21-flutter-app.typ"
+#include "chapters/22-websocket-client.typ"
+#include "chapters/23-first-button.typ"

@@ -25,7 +25,10 @@ LISTINGS = BOOK / "_listings"
 OUT = BOOK / "out" / "phocon-cookbook.pdf"
 MAX_LINE = 92  # wider lines would wrap inside code blocks
 
-SRC_CALL = re.compile(r'src\(\s*"([^"]+)"\s*,\s*"([^"]+)"')
+# src("<rev>", "<path>") with an optional `lines: (from, to)` argument.
+SRC_CALL = re.compile(
+    r'src\(\s*"([^"]+)"\s*,\s*"([^"]+)"(?:\s*,\s*lines:\s*\((\d+)\s*,\s*(\d+)\))?'
+)
 
 
 def git(*args: str) -> str:
@@ -34,28 +37,39 @@ def git(*args: str) -> str:
     ).stdout
 
 
-def collect_listings() -> set[tuple[str, str]]:
-    found = set()
+# (rev, path) -> line ranges shown in the book; None means the whole file.
+Listings = dict[tuple[str, str], list[tuple[int, int] | None]]
+
+
+def collect_listings() -> Listings:
+    found: Listings = {}
     for typ in BOOK.rglob("*.typ"):
         if ".venv" in typ.parts:
             continue
-        found.update(SRC_CALL.findall(typ.read_text()))
+        for rev, path, first, last in SRC_CALL.findall(typ.read_text()):
+            shown = (int(first), int(last)) if first else None
+            found.setdefault((rev, path), []).append(shown)
     return found
 
 
-def export(listings: set[tuple[str, str]]) -> list[str]:
+def export(listings: Listings) -> list[str]:
     problems = []
-    for rev, path in sorted(listings):
+    for (rev, path), ranges in sorted(listings.items()):
         try:
             content = git("show", f"{rev}:{path}")
         except subprocess.CalledProcessError:
             problems.append(f"{path} does not exist at {rev}")
             continue
         if rev == "HEAD" and (REPO / path).read_text() != content:
-            problems.append(f"{path} has uncommitted changes (book would show stale code)")
+            problems.append(
+                f"{path} has uncommitted changes (book would show stale code)"
+            )
         for n, line in enumerate(content.splitlines(), 1):
-            if len(line) > MAX_LINE:
-                problems.append(f"{rev}:{path}:{n} is {len(line)} chars (max {MAX_LINE})")
+            visible = any(r is None or r[0] <= n <= r[1] for r in ranges)
+            if visible and len(line) > MAX_LINE:
+                problems.append(
+                    f"{rev}:{path}:{n} is {len(line)} chars (max {MAX_LINE})"
+                )
         target = LISTINGS / rev / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content)

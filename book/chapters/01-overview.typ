@@ -83,7 +83,7 @@ is a working, tested program.
   [Tag], [What works at the end], [Chapters],
   [`m1`], [A Python WebSocket server receives a test message.], [@ch-env, @ch-server],
   [`m2`], [Linux shows a "Phocon Virtual Gamepad" and we can press its buttons from Python.], [@ch-gamepad],
-  [`m3`], [One button on the phone presses and releases a button on the PC.], [later],
+  [`m3`], [One button on the phone presses and releases a button on the PC.], [@ch-validation – @ch-first-button],
   [`m4`], [Full D-pad and A/B/X/Y layout.], [later],
   [`m5`], [Connection status, timeouts, reconnection and safe disconnect.], [later],
 )
