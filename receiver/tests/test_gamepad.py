@@ -25,7 +25,9 @@ def read_key_events(device: InputDevice, count: int, timeout: float = 2.0):
     while len(events) < count and time.monotonic() < deadline:
         ready, _, _ = select.select([device.fd], [], [], 0.1)
         if ready:
-            events += [(e.code, e.value) for e in device.read() if e.type == ecodes.EV_KEY]
+            events += [
+                (e.code, e.value) for e in device.read() if e.type == ecodes.EV_KEY
+            ]
     return events
 
 
@@ -33,7 +35,9 @@ def test_device_exposes_all_buttons():
     with VirtualGamepad() as pad:
         reader = InputDevice(pad.device_path)
         assert reader.name == DEVICE_NAME
-        assert sorted(reader.capabilities()[ecodes.EV_KEY]) == sorted(BUTTON_CODES.values())
+        assert sorted(reader.capabilities()[ecodes.EV_KEY]) == sorted(
+            BUTTON_CODES.values()
+        )
         reader.close()
 
 
@@ -54,5 +58,7 @@ def test_release_all_releases_only_held_buttons():
         pad.release_all()
         events = read_key_events(reader, 4)
         assert events[:2] == [(ecodes.BTN_Y, 1), (ecodes.BTN_DPAD_LEFT, 1)]
-        assert sorted(events[2:]) == sorted([(ecodes.BTN_Y, 0), (ecodes.BTN_DPAD_LEFT, 0)])
+        assert sorted(events[2:]) == sorted(
+            [(ecodes.BTN_Y, 0), (ecodes.BTN_DPAD_LEFT, 0)]
+        )
         reader.close()

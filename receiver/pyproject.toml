@@ -15,3 +15,9 @@ phocon-receiver = "phocon_receiver.server:main"
 
 [tool.setuptools]
 packages = ["phocon_receiver"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
