@@ -1,10 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'connection.dart';
 import 'protocol.dart';
-import 'widgets/game_button.dart';
+import 'widgets/dpad.dart';
+import 'widgets/face_buttons.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // A controller is held sideways; hide the status and navigation bars too.
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   runApp(const PhoconApp());
 }
 
@@ -55,6 +66,11 @@ class _ControllerScreenState extends State<ControllerScreen> {
     }
   }
 
+  void _send(String name, bool pressed) {
+    if (pressed) HapticFeedback.lightImpact();
+    _connection.sendButton(name, pressed);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -71,13 +87,24 @@ class _ControllerScreenState extends State<ControllerScreen> {
                 onPressed: _toggleConnection,
               ),
               Expanded(
-                child: Center(
-                  child: GameButton(
-                    label: 'A',
-                    size: 140,
-                    onChanged: (pressed) =>
-                        _connection.sendButton('a', pressed),
-                  ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    // Each cluster gets the same square, sized to the screen.
+                    final size = math.min(
+                      box.maxHeight * 0.9,
+                      box.maxWidth * 0.4,
+                    );
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          DPad(size: size, onChanged: _send),
+                          FaceButtons(size: size, onChanged: _send),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -112,14 +139,19 @@ class _ConnectionBar extends StatelessWidget {
       ConnectionStatus.connected => ('Connected', Colors.greenAccent),
     };
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(
-                flex: 3,
+              Icon(Icons.circle, size: 12, color: color),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 110,
+                child: Text(label, key: const Key('status')),
+              ),
+              SizedBox(
+                width: 180,
                 child: TextField(
                   key: const Key('host'),
                   controller: host,
@@ -134,7 +166,7 @@ class _ConnectionBar extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               SizedBox(
-                width: 80,
+                width: 70,
                 child: TextField(
                   key: const Key('port'),
                   controller: port,
@@ -156,24 +188,19 @@ class _ConnectionBar extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Icons.circle, size: 12, color: color),
-              const SizedBox(width: 6),
-              Text(label, key: const Key('status')),
-              if (error != null) ...[
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    error!,
-                    style: const TextStyle(color: Colors.redAccent),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+          if (error != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  error!,
+                  key: const Key('error'),
+                  style: const TextStyle(color: Colors.redAccent),
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ],
-            ],
-          ),
+              ),
+            ),
         ],
       ),
     );
