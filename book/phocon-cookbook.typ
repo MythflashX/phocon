@@ -27,6 +27,7 @@
 
 #show link: it => text(fill: accent.darken(10%), it)
 #set table(stroke: 0.5pt + code-border, inset: 5pt)
+#show table: set par(justify: false)
 #show table.cell.where(y: 0): set text(weight: "bold")
 
 #set heading(numbering: "1.1", supplement: [Chapter])
