@@ -71,6 +71,10 @@ def make_handler(gamepad: VirtualGamepad):
             active = None
             gamepad.release_all()
             log.info("client disconnected: %s (all buttons released)", peer)
+            # Round-trip time of the last keepalive ping: the network's share
+            # of input latency is roughly half of it.
+            if connection.latency:
+                log.info("last network round-trip: %.1f ms", connection.latency * 1000)
 
     return handle_client
 
