@@ -1,0 +1,3 @@
+# Runtime dependencies for the Phocon receiver (exact pins for reproducibility).
+websockets==17.2
+evdev==2.0.0

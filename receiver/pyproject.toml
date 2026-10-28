@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phocon-receiver"
+version = "0.1.0"
+description = "Linux receiver that turns Phocon phone input into a virtual gamepad"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["websockets>=17.2,<18", "evdev>=2.0,<3"]
+
+[project.scripts]
+phocon-receiver = "phocon_receiver.server:main"
+
+[tool.setuptools]
+packages = ["phocon_receiver"]
