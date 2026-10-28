@@ -1,0 +1,204 @@
+// PhoconConnection against a fake receiver: a real WebSocket server in the test.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:phocon/connection.dart';
+import 'package:phocon/protocol.dart';
+
+/// A minimal stand-in for the Python receiver.
+class FakeReceiver {
+  FakeReceiver({this.welcome = true, this.protocol = protocolVersion});
+
+  final bool welcome;
+  final int protocol;
+  late final HttpServer _server;
+  final sockets = <WebSocket>[];
+  final received = <Map<String, dynamic>>[];
+  int closedByPhone = 0;
+
+  int get port => _server.port;
+
+  Future<void> start([int port = 0]) async {
+    _server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    _server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      sockets.add(socket);
+      if (welcome) {
+        socket.add(jsonEncode({'type': 'welcome', 'protocol': protocol}));
+      }
+      socket.listen(
+        (data) => received.add(jsonDecode(data as String)),
+        onDone: () => closedByPhone++,
+      );
+    });
+  }
+
+  Future<void> stop() async {
+    for (final s in sockets) {
+      await s.close();
+    }
+    await _server.close(force: true);
+  }
+}
+
+/// Waits until [condition] holds, polling every 10 ms, for up to 3 seconds.
+Future<void> until(bool Function() condition) async {
+  for (var i = 0; i < 300 && !condition(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  expect(condition(), isTrue, reason: 'condition not reached in time');
+}
+
+PhoconConnection fastConnection() => PhoconConnection(
+  connectTimeout: const Duration(milliseconds: 500),
+  reconnectDelays: const [Duration(milliseconds: 100)],
+);
+
+void main() {
+  test('connected only after the welcome; then buttons are sent', () async {
+    final receiver = FakeReceiver();
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', receiver.port);
+    await until(() => connection.status == ConnectionStatus.connected);
+    connection.sendButton('a', true);
+    connection.sendButton('a', false);
+    await until(() => receiver.received.length == 2);
+    expect(receiver.received.first, {
+      'type': 'button',
+      'name': 'a',
+      'pressed': true,
+    });
+  });
+
+  test('a server without a welcome is not a Phocon receiver', () async {
+    final receiver = FakeReceiver(welcome: false);
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', receiver.port);
+    expect(connection.status, ConnectionStatus.connecting);
+    await until(() => connection.status == ConnectionStatus.disconnected);
+    expect(connection.error, contains('did not identify'));
+  });
+
+  test('a different protocol version is refused', () async {
+    final receiver = FakeReceiver(protocol: 99);
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', receiver.port);
+    await until(() => connection.status == ConnectionStatus.disconnected);
+    expect(connection.error, contains('protocol 99'));
+  });
+
+  test('busy receiver (close 4001): explain and do not retry', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      await socket.close(closeBusy, 'another controller is connected');
+    });
+    final connection = fastConnection();
+    addTearDown(() => server.close(force: true));
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', server.port);
+    await until(() => connection.status == ConnectionStatus.disconnected);
+    expect(connection.error, contains('Another controller'));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(connection.status, ConnectionStatus.disconnected);
+  });
+
+  test('nothing listening: report it, do not retry', () async {
+    final unused = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = unused.port;
+    await unused.close();
+    final connection = fastConnection();
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', port);
+    expect(connection.status, ConnectionStatus.disconnected);
+    expect(connection.error, contains('Cannot reach'));
+  });
+
+  test('lost connection: reconnect automatically', () async {
+    final receiver = FakeReceiver();
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', receiver.port);
+    await until(() => connection.status == ConnectionStatus.connected);
+    await receiver.sockets.first.close(); // the PC side drops us
+    await until(() => connection.status == ConnectionStatus.reconnecting);
+    await until(() => connection.status == ConnectionStatus.connected);
+    expect(receiver.sockets.length, 2);
+  });
+
+  test('disconnect during reconnection stops retrying', () async {
+    final receiver = FakeReceiver();
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', receiver.port);
+    await until(() => connection.status == ConnectionStatus.connected);
+    await receiver.stop(); // receiver gone for good
+    await until(() => connection.status == ConnectionStatus.reconnecting);
+    await connection.disconnect();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(connection.status, ConnectionStatus.disconnected);
+    expect(connection.error, isNull);
+  });
+
+  test('suspend closes the socket; resume reconnects', () async {
+    final receiver = FakeReceiver();
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', receiver.port);
+    await until(() => connection.status == ConnectionStatus.connected);
+    connection.suspend();
+    await until(() => receiver.closedByPhone == 1);
+    expect(connection.status, ConnectionStatus.disconnected);
+
+    connection.resume();
+    await until(() => connection.status == ConnectionStatus.connected);
+    expect(receiver.sockets.length, 2);
+  });
+
+  group('address validation', () {
+    test('accepts a normal address', () {
+      expect(validateAddress('192.168.1.42', 8765), isNull);
+      expect(validateAddress('my-pc.local', 8765), isNull);
+    });
+
+    test('rejects empty, URL-like and out-of-range input', () {
+      expect(validateAddress('', 8765), isNotNull);
+      expect(validateAddress('ws://192.168.1.42', 8765), isNotNull);
+      expect(validateAddress('192.168.1.42:8765', 8765), isNotNull);
+      expect(validateAddress('192.168.1.42', 0), isNotNull);
+      expect(validateAddress('192.168.1.42', 87651), isNotNull);
+    });
+
+    test('an invalid port never leaves the connection stuck', () async {
+      final connection = fastConnection();
+      addTearDown(connection.dispose);
+      await connection.connect('127.0.0.1', 87651);
+      expect(connection.status, ConnectionStatus.disconnected);
+      expect(connection.error, contains('Port must be'));
+    });
+  });
+}

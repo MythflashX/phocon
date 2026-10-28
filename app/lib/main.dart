@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'connection.dart';
 import 'protocol.dart';
@@ -48,22 +49,47 @@ class _ControllerScreenState extends State<ControllerScreen> {
   final _connection = PhoconConnection();
   final _host = TextEditingController();
   final _port = TextEditingController(text: '$defaultPort');
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Leaving the app releases the controller; coming back reconnects.
+    _lifecycle = AppLifecycleListener(
+      onHide: _connection.suspend,
+      onShow: _connection.resume,
+    );
+    _loadLastAddress();
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _connection.dispose();
     _host.dispose();
     _port.dispose();
     super.dispose();
   }
 
-  void _toggleConnection() {
-    if (_connection.status == ConnectionStatus.disconnected) {
-      final port = int.tryParse(_port.text.trim()) ?? defaultPort;
-      _connection.connect(_host.text.trim(), port);
-    } else {
-      _connection.disconnect();
+  Future<void> _loadLastAddress() async {
+    final prefs = await SharedPreferences.getInstance();
+    _host.text = prefs.getString('host') ?? '';
+    _port.text = '${prefs.getInt('port') ?? defaultPort}';
+  }
+
+  Future<void> _toggleConnection() async {
+    if (_connection.status != ConnectionStatus.disconnected) {
+      await _connection.disconnect();
+      return;
     }
+    final host = _host.text.trim();
+    final port = int.tryParse(_port.text.trim()) ?? defaultPort;
+    if (validateAddress(host, port) == null) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('host', host);
+      await prefs.setInt('port', port);
+    }
+    await _connection.connect(host, port);
   }
 
   void _send(String name, bool pressed) {
@@ -137,6 +163,7 @@ class _ConnectionBar extends StatelessWidget {
       ConnectionStatus.disconnected => ('Disconnected', Colors.redAccent),
       ConnectionStatus.connecting => ('Connecting…', Colors.amber),
       ConnectionStatus.connected => ('Connected', Colors.greenAccent),
+      ConnectionStatus.reconnecting => ('Reconnecting…', Colors.amber),
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -188,19 +215,18 @@ class _ConnectionBar extends StatelessWidget {
               ),
             ],
           ),
-          if (error != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  error!,
-                  key: const Key('error'),
-                  style: const TextStyle(color: Colors.redAccent),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+          // Always the same height, so messages never shift the controls
+          // under the player's thumbs.
+          Container(
+            height: 24,
+            alignment: Alignment.bottomLeft,
+            child: Text(
+              error ?? '',
+              key: const Key('error'),
+              style: const TextStyle(color: Colors.redAccent),
+              overflow: TextOverflow.ellipsis,
             ),
+          ),
         ],
       ),
     );

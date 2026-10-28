@@ -5,6 +5,13 @@ import 'dart:convert';
 /// Default TCP port of the Phocon receiver.
 const int defaultPort = 8765;
 
+/// Protocol version this app speaks; the receiver announces its own in "welcome".
+const int protocolVersion = 1;
+
+/// WebSocket close code the receiver uses when another phone is connected
+/// (4000-4999 are reserved for applications by RFC 6455).
+const int closeBusy = 4001;
+
 /// The eight button names the receiver accepts.
 const List<String> buttonNames = [
   'a', 'b', 'x', 'y', //

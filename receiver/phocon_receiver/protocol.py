@@ -1,16 +1,18 @@
 """The Phocon wire protocol: parse and validate messages from the phone.
 
-Every message is one WebSocket text frame containing a JSON object:
+Every message is one WebSocket text frame containing a JSON object. The phone
+sends only button changes:
 
     {"type": "button", "name": "a", "pressed": true}
 
 Anything else is rejected with ProtocolError before it can reach the gamepad.
+The receiver sends a welcome when a phone connects, and errors when needed.
 """
 
 import json
 from dataclasses import dataclass
 
-from phocon_receiver.gamepad import BUTTON_CODES
+from phocon_receiver.gamepad import BUTTON_CODES, DEVICE_NAME
 
 PROTOCOL_VERSION = 1
 
@@ -54,3 +56,14 @@ def parse_message(raw: str | bytes) -> ButtonMessage:
     if not isinstance(pressed, bool):
         raise ProtocolError("pressed must be true or false")
     return ButtonMessage(name=name, pressed=pressed)
+
+
+def welcome_message() -> str:
+    """First message to every accepted phone: proves this is a Phocon receiver."""
+    return json.dumps(
+        {"type": "welcome", "protocol": PROTOCOL_VERSION, "device": DEVICE_NAME}
+    )
+
+
+def error_message(text: str) -> str:
+    return json.dumps({"type": "error", "message": text})
