@@ -26,7 +26,7 @@ event code. Keeping this table in one place has two benefits:
 
 #table(
   columns: (auto, auto, auto, auto),
-  [Name], [Linux code], [Number], [SDL sees],
+  table.header([Name], [Linux code], [Number], [SDL sees]),
   [`a`], [`BTN_A` (= `BTN_SOUTH`)], [304], [`a`],
   [`b`], [`BTN_B` (= `BTN_EAST`)], [305], [`b`],
   [`x`], [`BTN_X` (= `BTN_NORTH`)], [307], [`x`],
@@ -103,7 +103,7 @@ And the automated tests:
 / Lines 51–59, `set_button`: Writes one `EV_KEY` event (value `1` or `0`) and
   immediately `syn()`, which sends `SYN_REPORT` and completes the frame.
   `BUTTON_CODES[name]` raises `KeyError` for unknown names. Validation in a
-  later chapter makes sure that never happens with network input.
+  @ch-validation makes sure that never happens with network input.
 / Lines 61–66, `release_all`: Releases every held button in one frame. Sorting
   makes the event order predictable, which keeps logs and tests stable.
 / Lines 68–76: `close()` releases before destroying the device. `__enter__`

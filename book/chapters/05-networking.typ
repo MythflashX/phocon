@@ -36,14 +36,15 @@ connections on:
 
 #table(
   columns: (auto, 1fr),
-  [Bind address], [Who can connect],
+  table.header([Bind address], [Who can connect]),
   [`127.0.0.1`], [Only programs on the PC itself. Safe, but the phone cannot connect.],
   [`192.168.1.42`], [Anyone who can reach that one interface.],
   [`0.0.0.0`], [Anyone who can reach _any_ interface of the PC: Wi-Fi, Ethernet, VPN, Docker bridges.],
 )
 
-Milestone 1 binds to `0.0.0.0` for simplicity. A later milestone lets you choose
-the address, so you can expose the receiver on your Wi-Fi interface only.
+Phocon binds to `0.0.0.0` by default, so it works whatever your network
+looks like. The `--host` option (@ch-reliability) restricts it to one address,
+such as your Wi-Fi interface.
 
 == TCP: a reliable, ordered byte stream
 
@@ -65,7 +66,7 @@ runs on, turns Nagle off (`TCP_NODELAY`) for every TCP connection it creates.
 
 #table(
   columns: (auto, 1fr, 1fr),
-  [Transport], [Advantages], [Problems for Phocon],
+  table.header([Transport], [Advantages], [Problems for Phocon]),
   [Raw TCP], [Simple, reliable, ordered.], [It is a _byte stream_: we would have to invent our own way to split it into messages.],
   [UDP], [No head-of-line blocking; lowest latency.], [Packets can be lost or reordered. A lost "release" means a stuck button, so we would have to rebuild reliability ourselves.],
   [*WebSocket*], [Reliable and ordered (it runs on TCP), carries whole messages, has built-in keep-alive (ping/pong), excellent libraries in Python and Dart.], [A small framing overhead (2–14 bytes per message).],
@@ -100,7 +101,8 @@ connection. Phocon only uses four kinds:
 / Ping and pong: one side sends a ping and the other must answer with a pong.
   The `websockets` library sends a ping every 20 seconds by default and closes
   the connection if no pong arrives in time. This detects a phone that vanished
-  without saying goodbye, for example when Wi-Fi drops.
+  without saying goodbye, for example when Wi-Fi drops. Phocon shortens these
+  timings to a few seconds (@ch-reliability).
 / Close: a polite goodbye carrying a numeric code, such as `1000` (normal) or
   `1009` (message too big).
 
@@ -116,7 +118,8 @@ device, can connect to the receiver and send button presses.]
 In this edition Phocon has no pairing or authentication. The receiver
 compensates by being harmless when abused: it validates every message and can
 only press eight gamepad buttons. Do not run it on networks you do not trust.
-The final part of this book returns to pairing as a future improvement.
+@ch-security reviews the risks, and @ch-limits describes pairing as a future
+improvement.
 
 == Common network obstacles
 

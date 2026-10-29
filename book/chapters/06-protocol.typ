@@ -30,7 +30,7 @@ exactly three fields:
 
 #table(
   columns: (auto, auto, 1fr),
-  [Field], [JSON type], [Allowed values],
+  table.header([Field], [JSON type], [Allowed values]),
   [`type`], [string], [`"button"`],
   [`name`], [string], [`"a"`, `"b"`, `"x"`, `"y"`, `"up"`, `"down"`, `"left"`, `"right"` (lower case, exact)],
   [`pressed`], [boolean], [`true` (button went down) or `false` (button went up)],
@@ -53,7 +53,19 @@ A complete press-and-release of the D-pad's left button is therefore:
 
 == Version 1: PC → phone
 
-The receiver sends only one kind of message, and only when something is wrong:
+The receiver sends two kinds of message. Immediately after accepting a phone,
+a *welcome*:
+
+```output
+{"type": "welcome", "protocol": 1, "device": "Phocon Virtual Gamepad"}
+```
+
+The app treats the connection as established only after a welcome whose
+`protocol` equals its own version. Anything else, such as no welcome within
+5 seconds or another version, is reported as an error instead of silently
+misbehaving.
+
+And an *error* when a message is rejected:
 
 ```output
 {"type": "error", "message": "unknown button name"}
@@ -72,18 +84,29 @@ code even sees it, and closes with WebSocket code *1009* ("message too big").
 
 #table(
   columns: (auto, 1fr),
-  [Event], [Receiver behaviour],
-  [Connection opens], [Logs the client address. All buttons are already released.],
+  table.header([Event], [Receiver behaviour]),
+  [Connection opens, no phone connected], [Sends the welcome. All buttons are already released.],
+  [Connection opens, another phone connected], [Closes it at once with code *4001* ("another controller is connected").],
   [Valid message], [Writes the press or release to the virtual gamepad immediately.],
   [Invalid message], [Replies with an `error` message; ignores the input.],
   [Oversized frame], [Closes the connection with code 1009.],
+  [No pong to a ping within 2 s], [Closes the connection (the phone vanished).],
   [Connection ends for any reason], [*Releases every held button*, then logs the disconnect.],
 )
 
 The last row is the protocol's safety rule. Whether the phone said goodbye
 properly, crashed or walked out of Wi-Fi range, the PC ends up with no buttons
-held. When the receiver notices depends on how the connection ended; see
-@ch-network for ping/pong.
+held, at most 5 seconds after the phone disappears (@ch-reliability).
+
+#table(
+  columns: (auto, 1fr),
+  table.header([Close code], [Meaning in Phocon]),
+  [1000], [Normal close, such as the Disconnect button.],
+  [1001], [Going away: the app was sent to the background.],
+  [1009], [Message too big (over 256 bytes).],
+  [1011], [Receiver gave up waiting for a pong.],
+  [4001], [Busy: another controller is connected. The app does not retry.],
+)
 
 == Why the receiver does not trust "release" alone
 
@@ -100,7 +123,7 @@ the other:
 
 #table(
   columns: (auto, 1fr),
-  [File], [Role],
+  table.header([File], [Role]),
   [`receiver/phocon_receiver/protocol.py`], [Parses and validates incoming messages (@ch-validation).],
   [`receiver/phocon_receiver/gamepad.py`], [`BUTTON_CODES`, the list of allowed names (@ch-gamepad).],
   [`app/lib/protocol.dart`], [Builds outgoing messages (@ch-ws-client).],

@@ -31,7 +31,7 @@ SDL 3.4's source (`src/joystick/linux/SDL_sysjoystick.c`,
 
 #table(
   columns: (auto, 1fr, 1fr),
-  [], [Keyboard emulation], [Virtual gamepad (Phocon)],
+  table.header([], [Keyboard emulation], [Virtual gamepad (Phocon)]),
   [Recognised as a controller], [No. Games that require a controller ignore it.], [Yes. Appears in SDL, Steam and emulator controller settings.],
   [On-screen button prompts], [Keyboard prompts ("Press Z")], [Gamepad prompts ("Press A")],
   [Focus], [Keys go to whichever window is focused, even a terminal.], [Gamepad events go only to programs that read gamepads.],

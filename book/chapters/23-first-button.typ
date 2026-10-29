@@ -28,7 +28,7 @@ the moment of release. `Listener` delivers raw pointer events:
 
 #table(
   columns: (auto, 1fr),
-  [Event], [When],
+  table.header([Event], [When]),
   [`PointerDownEvent`], [A finger touches the widget.],
   [`PointerUpEvent`], [That finger lifts.],
   [`PointerCancelEvent`], [The system takes the touch away, for example for a navigation gesture or an incoming call. The finger may still be on the glass, but we will never hear from it again.],

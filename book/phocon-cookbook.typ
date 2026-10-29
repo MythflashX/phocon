@@ -28,6 +28,16 @@
 #show link: it => text(fill: accent.darken(10%), it)
 #set table(stroke: 0.5pt + code-border, inset: 5pt)
 #show table: set par(justify: false)
+// Long identifiers in table cells may break after "_" or "." (zero-width space).
+#show table: it => {
+  show raw.where(block: false): r => {
+    let plain = not (r.text.contains("_") or r.text.contains("."))
+    if plain or r.text.contains("\u{200B}") { r } else {
+      raw(r.text.replace("_", "_\u{200B}").replace(".", ".\u{200B}"), lang: r.lang)
+    }
+  }
+  it
+}
 #show table.cell.where(y: 0): set text(weight: "bold")
 
 #set heading(numbering: "1.1", supplement: [Chapter])
@@ -129,9 +139,30 @@
 #include "chapters/12-virtual-gamepad.typ"
 #include "chapters/13-validation.typ"
 #include "chapters/14-server-gamepad.typ"
+#include "chapters/15-reliability.typ"
+#include "chapters/16-receiver-testing.typ"
 
 #part[Build the Android App]
 #include "chapters/20-flutter-setup.typ"
 #include "chapters/21-flutter-app.typ"
 #include "chapters/22-websocket-client.typ"
 #include "chapters/23-first-button.typ"
+#include "chapters/24-full-controller.typ"
+#include "chapters/25-app-reliability.typ"
+
+#part[Integrate and Test]
+#include "chapters/30-end-to-end.typ"
+#include "chapters/31-latency.typ"
+#include "chapters/32-recovery.typ"
+#include "chapters/33-security.typ"
+#include "chapters/34-acceptance.typ"
+
+#part[Understand and Maintain the Project]
+#include "chapters/40-structure.typ"
+#include "chapters/41-decisions.typ"
+#include "chapters/42-debugging.typ"
+#include "chapters/43-limits.typ"
+
+#part[Reference]
+#include "chapters/50-glossary.typ"
+#include "chapters/51-references.typ"

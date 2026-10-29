@@ -29,7 +29,7 @@ including you in a year's time, gets the same code the book was tested with.
 
 #table(
   columns: (auto, auto, 1fr),
-  [Package], [Version], [Why],
+  table.header([Package], [Version], [Why]),
   [`websockets`], [17.2], [WebSocket server built on `asyncio`. 17.3 was skipped because it was only days old when the book was written.],
   [`evdev`], [2.0.0], [Python bindings for Linux input devices, including `UInput`.],
   [`pytest`], [8.4.2], [Test runner (development only).],

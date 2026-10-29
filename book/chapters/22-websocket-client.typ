@@ -18,7 +18,7 @@ language.
 
 #table(
   columns: (auto, auto, 1fr),
-  [Python], [Dart], [Notes],
+  table.header([Python], [Dart], [Notes]),
   [`async def` / `await`], [`Future<T> f() async` / `await`], [Same idea. A `Future` is Dart's awaitable.],
   [async iterator], [`Stream<T>`], [We receive server messages through `socket.listen(...)`, a stream callback.],
   [`Optional[str]`], [`String?`], [Dart is *null-safe*: a plain `String` can never be `null`.],

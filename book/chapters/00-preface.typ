@@ -52,6 +52,10 @@ git checkout m1          # the state of the project after milestone 1
 git diff m1 m2 --stat    # what milestone 2 changed
 ```
 
+The repository is private at the time of writing; if the clone fails with
+"Repository not found", ask the author for access or use the source archive
+that accompanies this book (it contains the full git history and tags).
+
 Terminal commands appear in dark blocks like the one above. Program output
 appears in light, bordered blocks. Lines starting with `#` inside a terminal
 block are comments; you do not type them.
@@ -67,5 +71,8 @@ assume it.
 == Verified versus unverified
 
 Each milestone was tested on EndeavourOS (Arch-based, kernel 6.18 LTS) with
-Python 3.14. Where a step depends on hardware the author's test machine did not
-have, such as a specific phone or game, the book says so explicitly.
+Python 3.14, Flutter 3.47.6, and an Android emulator (Pixel 5 image). The
+author had no physical phone or game in the build environment, so real Wi-Fi
+and real games are *not* verified. Every chapter says which results were
+observed and which are left for you; @ch-acceptance collects them in one
+checklist.

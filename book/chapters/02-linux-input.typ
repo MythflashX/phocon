@@ -51,7 +51,7 @@ The three fields we care about are `type`, `code` and `value`:
 
 #table(
   columns: (auto, auto, 1fr),
-  [Type], [Example code], [Meaning of `value`],
+  table.header([Type], [Example code], [Meaning of `value`]),
   [`EV_KEY`], [`BTN_A`, `KEY_SPACE`], [`1` pressed, `0` released, `2` auto-repeat (keyboards)],
   [`EV_ABS`], [`ABS_X`, `ABS_HAT0X`], [an absolute position, such as a stick axis],
   [`EV_REL`], [`REL_X`], [a relative movement, such as a mouse],
@@ -109,7 +109,7 @@ _aliases_ of `BTN_NORTH` and `BTN_WEST`:
 
 #table(
   columns: (auto, auto, auto),
-  [Number], [Names], [Xbox label at that position],
+  table.header([Number], [Names], [Xbox label at that position]),
   [`0x130`], [`BTN_A` = `BTN_SOUTH` = `BTN_GAMEPAD`], [A (bottom)],
   [`0x131`], [`BTN_B` = `BTN_EAST`], [B (right)],
   [`0x133`], [`BTN_X` = `BTN_NORTH`], [Y (top)],

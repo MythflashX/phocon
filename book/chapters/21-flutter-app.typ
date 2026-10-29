@@ -16,7 +16,7 @@ placeholder screen on your emulator or phone.
 
 #table(
   columns: (auto, 1fr),
-  [Path], [Purpose],
+  table.header([Path], [Purpose]),
   [`lib/`], [Your Dart code. Almost everything we write lives here.],
   [`test/`], [Automated tests, run with `flutter test`.],
   [`pubspec.yaml`], [The project's name, version and dependencies: Dart's `pyproject.toml`.],

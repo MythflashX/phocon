@@ -161,4 +161,4 @@ that the phone app sends correct messages. That is Part III.
 
 #note[*Known limitation at this milestone:* if two clients connect at once,
 they share one gamepad, and when either disconnects, the other's held buttons
-are released too. Milestone 5 fixes this.]
+are released too. @ch-reliability fixes this.]

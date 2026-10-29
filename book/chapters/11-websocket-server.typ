@@ -145,7 +145,7 @@ tests/test_server.py::test_server_acknowledges_message PASSED
 socket, send a text message, and receive the exact acknowledgement.
 *What it does not prove:* that another machine, such as your phone, can reach
 the PC. Firewalls and Wi-Fi isolation only show up in the end-to-end test of a
-later chapter. To check that now, run the client from another computer using
+@ch-e2e. To check that now, run the client from another computer using
 the PC's Wi-Fi address instead of `127.0.0.1`.
 
 #step[Troubleshooting]

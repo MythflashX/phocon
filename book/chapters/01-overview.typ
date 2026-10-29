@@ -39,7 +39,7 @@ the same path repeats with the opposite value.
 
 #table(
   columns: (auto, 1fr, 1fr),
-  [Component], [Responsible for], [Not responsible for],
+  table.header([Component], [Responsible for], [Not responsible for]),
   [Flutter app (phone)],
   [Drawing the controller; turning touches into press/release changes;
    keeping the connection open; showing connection state.],
@@ -80,12 +80,13 @@ is a working, tested program.
 
 #table(
   columns: (auto, 1fr, auto),
-  [Tag], [What works at the end], [Chapters],
+  table.header([Tag], [What works at the end], [Chapters]),
   [`m1`], [A Python WebSocket server receives a test message.], [@ch-env, @ch-server],
   [`m2`], [Linux shows a "Phocon Virtual Gamepad" and we can press its buttons from Python.], [@ch-gamepad],
   [`m3`], [One button on the phone presses and releases a button on the PC.], [@ch-validation – @ch-first-button],
-  [`m4`], [Full D-pad and A/B/X/Y layout.], [later],
-  [`m5`], [Connection status, timeouts, reconnection and safe disconnect.], [later],
+  [`m4`], [Full D-pad and A/B/X/Y layout.], [@ch-full-controller],
+  [`m5`], [One controller at a time, fast drop detection, reconnection, clean shutdown.], [@ch-reliability, @ch-app-reliability],
+  [`m6`], [Latency measurement and the SDL2 check tool.], [@ch-latency, @ch-e2e],
 )
 
 == The finished repository
@@ -95,12 +96,14 @@ phocon/
 ├── receiver/                 Python receiver (runs on the PC)
 │   ├── phocon_receiver/      the Python package
 │   ├── tests/                automated tests (pytest)
-│   ├── scripts/              small manual-test helpers
+│   ├── scripts/              demo and latency measurement
 │   ├── udev/                 permission rule for /dev/uinput
 │   ├── pyproject.toml        package metadata
 │   └── requirements*.txt     pinned dependencies
-├── tools/                    diagnostic programs (SDL gamepad check)
-└── book/                     the source of this book
+├── app/                      Flutter app (runs on the phone)
+├── tools/                    diagnostic programs (SDL 3 and SDL 2 checks)
+├── book/                     the source of this book
+└── README.md, LICENSE        how to install and run; MIT licence
 ```
 
-The Flutter app will appear as `app/` when we reach milestone 3.
+@ch-structure describes every file in detail.

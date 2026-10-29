@@ -6,3 +6,4 @@ __pycache__/
 # Book build output
 book/_listings/
 book/out/
+dist/

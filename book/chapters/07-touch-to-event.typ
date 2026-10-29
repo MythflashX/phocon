@@ -10,7 +10,7 @@ map: when something breaks, find the last step that still works.
 
 #table(
   columns: (auto, auto, 1fr),
-  [\#], [Where], [What happens],
+  table.header([\#], [Where], [What happens]),
   [1], [Android], [The touchscreen reports a finger going down. Flutter turns it into a `PointerDownEvent` with a unique pointer id.],
   [2], [`GameButton._down`], [Records the pointer id. Because no other finger was on the button, calls `onChanged(true)`.],
   [3], [`ControllerScreen`], [The callback calls `PhoconConnection.sendButton("a", true)`.],
@@ -65,5 +65,5 @@ widget, `Listener`, which reports `PointerDownEvent`, `PointerUpEvent` and
 == Where latency comes from
 
 Step 6, the network, is usually the largest delay and the most variable one.
-Everything else is measured in microseconds. A later chapter measures the
-whole path with a reproducible method.
+The receiver (steps 7–10) adds about a third of a millisecond. @ch-latency
+explains how each part is measured, and which part, the phone's own, is not.
