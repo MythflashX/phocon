@@ -11,6 +11,18 @@ import 'protocol.dart';
 
 enum ConnectionStatus { disconnected, connecting, connected, reconnecting }
 
+/// Returns a message explaining what is wrong with [code], or null.
+///
+/// An empty code is allowed: the receiver can be started with --no-pairing,
+/// and then there is no code to type.
+String? validateCode(String code) {
+  if (code.isEmpty) return null;
+  if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+    return 'The pairing code is the six digits the receiver printed.';
+  }
+  return null;
+}
+
 /// Returns a message explaining what is wrong with [host]/[port], or null.
 String? validateAddress(String host, int port) {
   if (host.isEmpty) return 'Enter the PC address shown by the receiver.';
@@ -48,6 +60,11 @@ class PhoconConnection extends ChangeNotifier {
 
   String _host = '';
   int _port = defaultPort;
+  String _code = '';
+
+  /// The last explanation the receiver itself gave, used when it then closes
+  /// the connection: "wrong pairing code" is more useful than a close code.
+  String? _refusal;
   bool _wanted = false; // the user asked to be connected
   bool _suspended = false; // closed because the app went to the background
   int _attempt = 0;
@@ -61,15 +78,16 @@ class PhoconConnection extends ChangeNotifier {
 
   /// Connects at the user's request. Failures are reported, not retried:
   /// a wrong address should be fixed, not hammered.
-  Future<void> connect(String host, int port) async {
+  Future<void> connect(String host, int port, [String code = '']) async {
     if (_status != ConnectionStatus.disconnected) return;
-    final problem = validateAddress(host, port);
+    final problem = validateAddress(host, port) ?? validateCode(code);
     if (problem != null) {
       _setStatus(ConnectionStatus.disconnected, error: problem);
       return;
     }
     _host = host;
     _port = port;
+    _code = code;
     _wanted = true;
     _attempt = 0;
     await _open(retryOnFailure: false);
@@ -152,13 +170,16 @@ class PhoconConnection extends ChangeNotifier {
     }
     socket.pingInterval = pingInterval;
     _socket = socket;
+    _refusal = null;
+    // The receiver says nothing until the phone has introduced itself.
+    socket.add(helloMessage(_code));
     socket.listen(
       (data) => _onServerMessage(socket, data),
       onDone: () => _onClosed(socket),
       onError: (Object _) => _onClosed(socket),
       cancelOnError: true,
     );
-    // Only a welcome proves we reached a Phocon receiver.
+    // Only a welcome proves we reached a Phocon receiver that accepted us.
     _welcomeTimer = Timer(connectTimeout, () {
       if (identical(socket, _socket) && _status != ConnectionStatus.connected) {
         _dropSocket(WebSocketStatus.protocolError);
@@ -189,7 +210,8 @@ class PhoconConnection extends ChangeNotifier {
           false,
         );
       case 'error':
-        _error = 'Receiver rejected a message: ${message['message']}';
+        _refusal = '${message['message']}';
+        _error = 'Receiver rejected a message: $_refusal';
         notifyListeners();
     }
   }
@@ -200,6 +222,14 @@ class PhoconConnection extends ChangeNotifier {
     _welcomeTimer?.cancel();
     if (socket.closeCode == closeBusy) {
       _failed('Another controller is already connected to this PC.', false);
+    } else if (socket.closeCode == closeUnauthorized) {
+      // Retrying cannot help: the code, or the app, has to change.
+      _failed(
+        _refusal == null
+            ? 'The PC refused this phone. Check the pairing code.'
+            : 'The PC refused this phone: $_refusal',
+        false,
+      );
     } else {
       _failed('Connection lost.', true);
     }

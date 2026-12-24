@@ -68,13 +68,21 @@ It prints the address to type on the phone:
 
 ```
 INFO created virtual gamepad at /dev/input/event17
+INFO pairing code: 135 791  (type it into the app once)
 INFO listening on ws://0.0.0.0:8765
 INFO phone can connect to 192.168.1.42 port 8765 (wlan0)
 ```
 
-Stop it with Ctrl+C (all held buttons are released). Options:
-`--host ADDRESS` (listen on one interface only), `--port N`, `--verbose`
-(log every press).
+The pairing code is kept in `~/.config/phocon/pairing-code` (readable only by
+you) and stays the same across restarts, so the app can reconnect by itself.
+Stop the receiver with Ctrl+C: every held button is released and both sticks
+are centred.
+
+Options: `--host ADDRESS` (listen on one interface only), `--port N`,
+`--verbose` (log every press and stick move), `--new-code` (replace the saved
+code), `--code CODE` (use one code for this run only), `--no-pairing` (accept
+any phone on the network: unsafe, and only sensible on a network you fully
+trust).
 
 ## Build and install the app (Android)
 
@@ -93,11 +101,12 @@ devices but not for publishing to an app store.
 ## Use it
 
 1. Start the receiver on the PC.
-2. Open Phocon on the phone, enter the address the receiver printed, tap
-   **Connect**. The status turns green.
+2. Open Phocon on the phone, enter the address and the six-digit pairing
+   code the receiver printed, tap **Connect**. The status turns green. The
+   code stays the same across restarts, so it is typed once.
 3. Start your game. It sees a controller named **Phocon Virtual Gamepad**.
 
-The app remembers the address. If Wi-Fi drops or the receiver restarts, it
+The app remembers the address and the code. If Wi-Fi drops or the receiver restarts, it
 reconnects by itself. Leaving the app releases the controller; returning
 reconnects. Only one phone can be connected at a time.
 
@@ -148,11 +157,13 @@ The book's debugging reference (Part V) covers more cases.
 
 ## Security and limitations
 
-- **No authentication or encryption.** Any device on the same network can
-  connect, press the ten buttons and move the two sticks. The receiver only exposes a gamepad
-  (it cannot type text or run commands) and validates every message, but do
-  not run it on networks you do not trust, and use `--host` to limit which
-  interface it listens on.
+- **A pairing code, but no encryption.** A phone must send the six-digit code
+  the receiver prints before it can press anything, and the code is compared
+  in constant time; but the connection itself is plain WebSocket, so anyone
+  who can capture your Wi-Fi traffic can read the code and the button
+  presses. The receiver only ever exposes a gamepad (it cannot type text or
+  run commands) and validates every message. Use `--host` to limit which
+  interface it listens on, and do not run it on networks you do not trust.
 - Linux only on the PC side; Android only tested on the phone side.
 - D-pad, A/B/X/Y, Start/Select and two sticks: no triggers, no shoulder
   buttons, no rumble, no motion sensors.

@@ -9,12 +9,24 @@ import 'package:phocon/protocol.dart';
 
 /// A minimal stand-in for the Python receiver.
 class FakeReceiver {
-  FakeReceiver({this.welcome = true, this.protocol = protocolVersion});
+  FakeReceiver({
+    this.welcome = true,
+    this.protocol = protocolVersion,
+    this.requiredCode,
+  });
 
   final bool welcome;
   final int protocol;
+
+  /// When set, a phone that sends another code is refused, as the real
+  /// receiver refuses it.
+  final String? requiredCode;
+
   late final HttpServer _server;
   final sockets = <WebSocket>[];
+
+  /// The phone's first message, kept apart: it is a handshake, not input.
+  Map<String, dynamic>? hello;
   final received = <Map<String, dynamic>>[];
   int closedByPhone = 0;
 
@@ -25,11 +37,27 @@ class FakeReceiver {
     _server.listen((request) async {
       final socket = await WebSocketTransformer.upgrade(request);
       sockets.add(socket);
-      if (welcome) {
+      if (welcome && requiredCode == null) {
         socket.add(jsonEncode({'type': 'welcome', 'protocol': protocol}));
       }
       socket.listen(
-        (data) => received.add(jsonDecode(data as String)),
+        (data) {
+          final message = jsonDecode(data as String) as Map<String, dynamic>;
+          if (message['type'] == 'hello') {
+            hello = message;
+            if (requiredCode == null) return;
+            if (message['code'] == requiredCode) {
+              socket.add(jsonEncode({'type': 'welcome', 'protocol': protocol}));
+            } else {
+              socket.add(
+                jsonEncode({'type': 'error', 'message': 'wrong pairing code'}),
+              );
+              socket.close(closeUnauthorized, 'wrong pairing code');
+            }
+            return;
+          }
+          received.add(message);
+        },
         onDone: () => closedByPhone++,
       );
     });
@@ -219,5 +247,75 @@ void main() {
     expect(receiver.received, [
       {'type': 'stick', 'name': 'left', 'x': -0.5, 'y': 0.25},
     ]);
+  });
+
+  test('the phone introduces itself before it presses anything', () async {
+    final receiver = FakeReceiver();
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', receiver.port, '864209');
+    await until(() => connection.status == ConnectionStatus.connected);
+
+    expect(receiver.hello, {
+      'type': 'hello',
+      'protocol': protocolVersion,
+      'code': '864209',
+    });
+    expect(receiver.received, isEmpty); // nothing else, until a thumb moves
+  });
+
+  test('a wrong pairing code is explained and not retried', () async {
+    final receiver = FakeReceiver(requiredCode: '111111');
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', receiver.port, '222222');
+    await until(() => connection.status == ConnectionStatus.disconnected);
+
+    expect(connection.error, contains('wrong pairing code'));
+    // Hammering the receiver with the same wrong code would help nobody.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(connection.status, ConnectionStatus.disconnected);
+    expect(receiver.sockets, hasLength(1));
+  });
+
+  test('the right pairing code gets in', () async {
+    final receiver = FakeReceiver(requiredCode: '111111');
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', receiver.port, '111111');
+    await until(() => connection.status == ConnectionStatus.connected);
+
+    expect(connection.error, isNull);
+  });
+
+  test('code validation accepts six digits, or nothing at all', () {
+    expect(validateCode('123456'), isNull);
+    expect(validateCode(''), isNull); // the receiver may run with --no-pairing
+    for (final bad in ['12345', '1234567', '12 456', 'abcdef', '12345a']) {
+      expect(validateCode(bad), isNotNull, reason: bad);
+    }
+  });
+
+  test('a malformed code never opens a socket', () async {
+    final receiver = FakeReceiver();
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', receiver.port, '12');
+
+    expect(connection.status, ConnectionStatus.disconnected);
+    expect(connection.error, contains('six digits'));
+    expect(receiver.sockets, isEmpty);
   });
 }

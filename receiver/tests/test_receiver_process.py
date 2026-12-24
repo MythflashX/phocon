@@ -19,6 +19,11 @@ from evdev import InputDevice, ecodes, list_devices
 from websockets.asyncio.client import connect
 
 from phocon_receiver.gamepad import DEVICE_NAME, scale_axis
+from phocon_receiver.protocol import PROTOCOL_VERSION
+from phocon_receiver.server import CLOSE_UNAUTHORIZED
+
+# A fixed code keeps these tests away from the user's own saved one.
+TEST_CODE = "135791"
 
 pytestmark = pytest.mark.skipif(
     not os.access("/dev/uinput", os.W_OK), reason="/dev/uinput is not writable"
@@ -34,7 +39,7 @@ def free_port() -> int:
 def start_receiver(port: int) -> subprocess.Popen:
     process = subprocess.Popen(
         [sys.executable, "-m", "phocon_receiver", "--host", "127.0.0.1"]
-        + ["--port", str(port)],
+        + ["--port", str(port), "--code", TEST_CODE],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -48,6 +53,16 @@ def start_receiver(port: int) -> subprocess.Popen:
             time.sleep(0.05)
     process.kill()
     raise RuntimeError("receiver did not start:\n" + process.communicate()[0])
+
+
+async def pair(client) -> dict:
+    """Send the hello the app sends, and return the receiver's welcome."""
+    await client.send(
+        json.dumps(
+            {"type": "hello", "protocol": PROTOCOL_VERSION, "code": TEST_CODE}
+        )
+    )
+    return json.loads(await client.recv())
 
 
 def open_gamepad() -> InputDevice:
@@ -90,7 +105,7 @@ def test_sigterm_releases_held_buttons_and_exits_cleanly():
 
         async def hold_a():
             async with connect(f"ws://127.0.0.1:{port}") as client:
-                assert json.loads(await client.recv())["type"] == "welcome"
+                assert (await pair(client))["type"] == "welcome"
                 await client.send(
                     json.dumps({"type": "button", "name": "a", "pressed": True})
                 )
@@ -120,7 +135,7 @@ def test_menu_keys_travel_from_websocket_to_kernel():
 
         async def press_menu_keys():
             async with connect(f"ws://127.0.0.1:{port}") as client:
-                assert json.loads(await client.recv())["type"] == "welcome"
+                assert (await pair(client))["type"] == "welcome"
                 for name in ("start", "select"):
                     for pressed in (True, False):
                         await client.send(
@@ -155,7 +170,7 @@ def test_a_stick_is_centred_when_the_phone_disconnects():
 
         async def push_and_vanish():
             async with connect(f"ws://127.0.0.1:{port}") as client:
-                assert json.loads(await client.recv())["type"] == "welcome"
+                assert (await pair(client))["type"] == "welcome"
                 await client.send(
                     json.dumps(
                         {"type": "stick", "name": "left", "x": -1.0, "y": 0.5}
@@ -173,6 +188,36 @@ def test_a_stick_is_centred_when_the_phone_disconnects():
         ]
     finally:
         receiver.kill()
+
+
+def test_the_real_receiver_prints_its_code_and_refuses_a_wrong_one():
+    """Milestone 9, end to end, against the program a user actually runs."""
+    port = free_port()
+    receiver = start_receiver(port)
+    try:
+
+        async def guess_wrong():
+            async with connect(f"ws://127.0.0.1:{port}") as client:
+                await client.send(
+                    json.dumps(
+                        {
+                            "type": "hello",
+                            "protocol": PROTOCOL_VERSION,
+                            "code": "000000",
+                        }
+                    )
+                )
+                reply = json.loads(await client.recv())
+                await client.wait_closed()
+                return reply, client.close_code
+
+        reply, close_code = asyncio.run(guess_wrong())
+        assert reply == {"type": "error", "message": "wrong pairing code"}
+        assert close_code == CLOSE_UNAUTHORIZED
+    finally:
+        receiver.kill()
+    # The code is printed grouped, so it can be read off the screen.
+    assert "135 791" in receiver.communicate()[0]
 
 
 def test_busy_port_is_reported_without_a_traceback():

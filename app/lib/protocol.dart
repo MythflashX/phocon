@@ -5,12 +5,14 @@ import 'dart:convert';
 /// Default TCP port of the Phocon receiver.
 const int defaultPort = 8765;
 
-/// Protocol version this app speaks; the receiver announces its own in "welcome".
-const int protocolVersion = 1;
+/// Protocol version this app speaks; the receiver announces its own in
+/// "welcome". Version 2 added the hello handshake.
+const int protocolVersion = 2;
 
-/// WebSocket close code the receiver uses when another phone is connected
+/// WebSocket close codes the receiver uses to turn a phone away
 /// (4000-4999 are reserved for applications by RFC 6455).
 const int closeBusy = 4001;
+const int closeUnauthorized = 4002;
 
 /// The ten button names the receiver accepts.
 const List<String> buttonNames = [
@@ -21,6 +23,12 @@ const List<String> buttonNames = [
 
 /// The two stick names the receiver accepts.
 const List<String> stickNames = ['left', 'right'];
+
+/// Encodes the phone's first message: which protocol it speaks, and the
+/// pairing code the receiver printed. Nothing else is accepted until this
+/// has been sent and approved.
+String helloMessage(String code) =>
+    jsonEncode({'type': 'hello', 'protocol': protocolVersion, 'code': code});
 
 /// Encodes one press (pressed = true) or release (pressed = false) message.
 String buttonMessage(String name, bool pressed) {

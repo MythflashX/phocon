@@ -12,7 +12,10 @@ void main() {
     tester.view.physicalSize = const Size(2340, 1080);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({'host': '10.0.0.7'});
+    SharedPreferences.setMockInitialValues({
+      'host': '10.0.0.7',
+      'code': '246810',
+    });
 
     await tester.pumpWidget(const PhoconApp());
 
@@ -24,6 +27,7 @@ void main() {
     expect(find.text('Disconnected'), findsOneWidget);
     await tester.pump();
     expect(find.text('10.0.0.7'), findsOneWidget); // last address restored
+    expect(find.text('246810'), findsOneWidget); // and the pairing code
     expect(tester.takeException(), isNull); // no layout overflow
   });
 

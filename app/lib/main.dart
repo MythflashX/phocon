@@ -51,6 +51,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
   final _connection = PhoconConnection();
   final _host = TextEditingController();
   final _port = TextEditingController(text: '$defaultPort');
+  final _code = TextEditingController();
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -70,6 +71,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
     _connection.dispose();
     _host.dispose();
     _port.dispose();
+    _code.dispose();
     super.dispose();
   }
 
@@ -77,6 +79,9 @@ class _ControllerScreenState extends State<ControllerScreen> {
     final prefs = await SharedPreferences.getInstance();
     _host.text = prefs.getString('host') ?? '';
     _port.text = '${prefs.getInt('port') ?? defaultPort}';
+    // The code is remembered too: the receiver keeps the same one across
+    // restarts, so it is typed once and not again.
+    _code.text = prefs.getString('code') ?? '';
   }
 
   Future<void> _toggleConnection() async {
@@ -86,12 +91,14 @@ class _ControllerScreenState extends State<ControllerScreen> {
     }
     final host = _host.text.trim();
     final port = int.tryParse(_port.text.trim()) ?? defaultPort;
-    if (validateAddress(host, port) == null) {
+    final code = _code.text.trim();
+    if (validateAddress(host, port) == null && validateCode(code) == null) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('host', host);
       await prefs.setInt('port', port);
+      await prefs.setString('code', code);
     }
-    await _connection.connect(host, port);
+    await _connection.connect(host, port, code);
   }
 
   void _send(String name, bool pressed) {
@@ -115,6 +122,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
               _ConnectionBar(
                 host: _host,
                 port: _port,
+                code: _code,
                 status: _connection.status,
                 error: _connection.error,
                 onPressed: _toggleConnection,
@@ -185,6 +193,7 @@ class _ConnectionBar extends StatelessWidget {
   const _ConnectionBar({
     required this.host,
     required this.port,
+    required this.code,
     required this.status,
     required this.error,
     required this.onPressed,
@@ -192,6 +201,7 @@ class _ConnectionBar extends StatelessWidget {
 
   final TextEditingController host;
   final TextEditingController port;
+  final TextEditingController code;
   final ConnectionStatus status;
   final String? error;
   final VoidCallback onPressed;
@@ -214,11 +224,16 @@ class _ConnectionBar extends StatelessWidget {
               Icon(Icons.circle, size: 12, color: color),
               const SizedBox(width: 6),
               SizedBox(
-                width: 110,
-                child: Text(label, key: const Key('status')),
+                width: 100,
+                child: Text(
+                  label,
+                  key: const Key('status'),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              SizedBox(
-                width: 180,
+              // The address field takes whatever is left, so the bar fits a
+              // small phone as well as a tablet.
+              Expanded(
                 child: TextField(
                   key: const Key('host'),
                   controller: host,
@@ -233,7 +248,7 @@ class _ConnectionBar extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               SizedBox(
-                width: 70,
+                width: 64,
                 child: TextField(
                   key: const Key('port'),
                   controller: port,
@@ -242,6 +257,23 @@ class _ConnectionBar extends StatelessWidget {
                   decoration: const InputDecoration(
                     labelText: 'Port',
                     isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 84,
+                child: TextField(
+                  key: const Key('code'),
+                  controller: code,
+                  enabled: editable,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: const InputDecoration(
+                    labelText: 'Code',
+                    hintText: '123456',
+                    isDense: true,
+                    counterText: '', // no "0/6" under a controller button
                   ),
                 ),
               ),

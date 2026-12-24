@@ -1,13 +1,15 @@
 """The Phocon wire protocol: parse and validate messages from the phone.
 
 Every message is one WebSocket text frame containing a JSON object. The phone
-sends button changes and stick positions:
+introduces itself first, and only then may it press anything:
 
+    {"type": "hello", "protocol": 2, "code": "123456"}
     {"type": "button", "name": "a", "pressed": true}
     {"type": "stick", "name": "left", "x": -0.5, "y": 0.25}
 
 Anything else is rejected with ProtocolError before it can reach the gamepad.
-The receiver sends a welcome when a phone connects, and errors when needed.
+The receiver answers an accepted hello with a welcome, and sends errors when
+needed.
 """
 
 import json
@@ -16,14 +18,28 @@ from dataclasses import dataclass
 
 from phocon_receiver.gamepad import BUTTON_CODES, DEVICE_NAME, STICK_AXES
 
-PROTOCOL_VERSION = 1
+# Version 2 (milestone 9) added the hello handshake, so a version 1 app
+# cannot talk to this receiver, and both sides say so rather than hanging.
+PROTOCOL_VERSION = 2
 
 # Real messages are under 60 bytes; this limit is checked again by the server.
 MAX_MESSAGE_BYTES = 256
 
+# A pairing code is six digits. The limit only bounds what a stranger can
+# make the receiver compare; the comparison itself rejects anything wrong.
+MAX_CODE_LENGTH = 32
+
 
 class ProtocolError(ValueError):
     """The message is malformed or not allowed. The text is safe to send back."""
+
+
+@dataclass(frozen=True)
+class HelloMessage:
+    """The phone's first message: which protocol it speaks, and its code."""
+
+    protocol: int
+    code: str
 
 
 @dataclass(frozen=True)
@@ -41,12 +57,11 @@ class StickMessage:
     y: float
 
 
-Message = ButtonMessage | StickMessage
+Message = HelloMessage | ButtonMessage | StickMessage
 
 
 def parse_message(raw: str | bytes) -> Message:
-    """Turn one raw WebSocket message into a validated ButtonMessage or
-    StickMessage."""
+    """Turn one raw WebSocket message into a validated message object."""
     if isinstance(raw, bytes):
         raise ProtocolError("binary messages are not supported")
     if len(raw.encode()) > MAX_MESSAGE_BYTES:
@@ -59,12 +74,28 @@ def parse_message(raw: str | bytes) -> Message:
         raise ProtocolError("message must be a JSON object")
 
     match data.get("type"):
+        case "hello":
+            return _parse_hello(data)
         case "button":
             return _parse_button(data)
         case "stick":
             return _parse_stick(data)
         case _:
             raise ProtocolError("unknown message type")
+
+
+def _parse_hello(data: dict) -> HelloMessage:
+    if set(data) != {"type", "protocol", "code"}:
+        raise ProtocolError("hello message needs exactly: type, protocol, code")
+    protocol = data["protocol"]
+    code = data["code"]
+    if isinstance(protocol, bool) or not isinstance(protocol, int):
+        raise ProtocolError("protocol must be a whole number")
+    if not isinstance(code, str):
+        raise ProtocolError("code must be a string")
+    if len(code) > MAX_CODE_LENGTH:
+        raise ProtocolError("code is too long")
+    return HelloMessage(protocol=protocol, code=code)
 
 
 def _parse_button(data: dict) -> ButtonMessage:

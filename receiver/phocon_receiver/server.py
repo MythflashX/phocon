@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import hmac
 import json
 import logging
 import signal
@@ -12,9 +13,12 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
 from phocon_receiver.gamepad import GamepadUnavailable, VirtualGamepad
+from phocon_receiver.pairing import grouped, load_or_create
 from phocon_receiver.protocol import (
     MAX_MESSAGE_BYTES,
+    PROTOCOL_VERSION,
     ButtonMessage,
+    HelloMessage,
     ProtocolError,
     StickMessage,
     error_message,
@@ -36,18 +40,76 @@ PING_INTERVAL = 2.0
 PING_TIMEOUT = 2.0
 CLOSE_TIMEOUT = 1.0
 
-# Close code sent to a second phone while one is connected. RFC 6455 reserves
-# 4000-4999 for applications' own meanings, so every client accepts it.
+# Close codes sent to a phone we turn away. RFC 6455 reserves 4000-4999 for
+# applications' own meanings, so every client accepts them.
 CLOSE_BUSY = 4001
+CLOSE_UNAUTHORIZED = 4002
+
+# How long a phone has to introduce itself before it is dropped.
+HELLO_TIMEOUT = 5.0
+
+# A pause after a wrong code. Guessing six digits over a fresh connection
+# each time is already slow; this makes it hopeless without affecting anyone
+# who types their own code correctly.
+WRONG_CODE_DELAY = 1.0
 
 
-def make_handler(gamepad: VirtualGamepad):
+class Unauthorized(Exception):
+    """The phone did not prove it knows the pairing code."""
+
+
+async def authenticate(connection: ServerConnection, code: str | None) -> None:
+    """Read the phone's hello and check it, or raise.
+
+    Nothing else is read from the connection until this returns.
+    """
+    message = parse_message(await connection.recv())
+    if not isinstance(message, HelloMessage):
+        raise ProtocolError("the first message must be a hello")
+    if message.protocol != PROTOCOL_VERSION:
+        raise ProtocolError(
+            f"this receiver speaks protocol {PROTOCOL_VERSION}, "
+            f"the app speaks {message.protocol}. Update one of them."
+        )
+    if code is None:
+        return  # started with --no-pairing: every phone is welcome
+    # compare_digest, not ==: a plain comparison stops at the first wrong
+    # character, and the time it takes leaks how much of a guess was right.
+    if not hmac.compare_digest(message.code, code):
+        raise Unauthorized("wrong pairing code")
+
+
+def make_handler(gamepad: VirtualGamepad, code: str | None):
     """Build the per-connection handler, bound to one shared gamepad."""
     active: ServerConnection | None = None  # the one phone allowed to play
 
     async def handle_client(connection: ServerConnection) -> None:
         nonlocal active
         peer = connection.remote_address
+
+        # Pairing comes before everything else, so a stranger who cannot
+        # answer never occupies the single controller slot.
+        try:
+            async with asyncio.timeout(HELLO_TIMEOUT):
+                await authenticate(connection, code)
+        except TimeoutError:
+            log.warning("dropped %s: no hello within %.0f s", peer, HELLO_TIMEOUT)
+            await connection.close(CLOSE_UNAUTHORIZED, "no pairing message")
+            return
+        except ConnectionClosed:
+            return  # it went away while we waited; nothing to report
+        except ProtocolError as exc:
+            log.warning("rejected %s: %s", peer, exc)
+            await connection.send(error_message(str(exc)))
+            await connection.close(CLOSE_UNAUTHORIZED, "pairing failed")
+            return
+        except Unauthorized as exc:
+            log.warning("rejected %s: %s", peer, exc)
+            await asyncio.sleep(WRONG_CODE_DELAY)
+            await connection.send(error_message(str(exc)))
+            await connection.close(CLOSE_UNAUTHORIZED, "wrong pairing code")
+            return
+
         if active is not None:
             log.warning("refused %s: a controller is already connected", peer)
             await connection.close(CLOSE_BUSY, "another controller is connected")
@@ -116,7 +178,9 @@ def lan_addresses() -> list[tuple[str, str]]:
     ]
 
 
-async def run_server(gamepad: VirtualGamepad, host: str, port: int) -> None:
+async def run_server(
+    gamepad: VirtualGamepad, host: str, port: int, code: str | None
+) -> None:
     loop = asyncio.get_running_loop()
     stop = loop.create_future()
 
@@ -131,7 +195,7 @@ async def run_server(gamepad: VirtualGamepad, host: str, port: int) -> None:
     # max_size makes the library close the connection (code 1009) for any
     # message larger than our protocol allows, before we even parse it.
     async with serve(
-        make_handler(gamepad),
+        make_handler(gamepad, code),
         host,
         port,
         max_size=MAX_MESSAGE_BYTES,
@@ -167,7 +231,35 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "-v", "--verbose", action="store_true", help="log every button press"
     )
+    pairing = parser.add_mutually_exclusive_group()
+    pairing.add_argument(
+        "--code",
+        help="use this pairing code for this run instead of the saved one",
+    )
+    pairing.add_argument(
+        "--new-code",
+        action="store_true",
+        help="replace the saved pairing code with a fresh one",
+    )
+    pairing.add_argument(
+        "--no-pairing",
+        action="store_true",
+        help="accept any phone on the network, with no code (unsafe)",
+    )
     return parser.parse_args(argv)
+
+
+def pairing_code(args: argparse.Namespace) -> str | None:
+    """The code this run requires, or None when pairing is switched off."""
+    if args.no_pairing:
+        log.warning(
+            "pairing is off: any device on this network can play. "
+            "Drop --no-pairing to require a code."
+        )
+        return None
+    if args.code:
+        return args.code
+    return load_or_create(renew=args.new_code)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -185,7 +277,15 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1)
     log.info("created virtual gamepad at %s", gamepad.device_path)
     try:
-        asyncio.run(run_server(gamepad, args.host, args.port))
+        code = pairing_code(args)
+    except OSError as exc:
+        log.error("cannot read or write the pairing code: %s", exc)
+        gamepad.close()
+        sys.exit(1)
+    if code is not None:
+        log.info("pairing code: %s  (type it into the app once)", grouped(code))
+    try:
+        asyncio.run(run_server(gamepad, args.host, args.port, code))
     except OSError as exc:
         # Typically "address already in use": another receiver is running.
         log.error("cannot listen on %s:%d: %s", args.host, args.port, exc)
