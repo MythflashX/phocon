@@ -183,7 +183,8 @@ The book's debugging reference (Part V) covers more cases.
 
 ```
 receiver/   Python receiver: phocon_receiver/ (server, protocol, gamepad, pairing), tests/, scripts/, udev/
-app/        Flutter app: lib/ (main, connection, protocol, retro, widgets/), test/
+app/        Flutter app: lib/ (main, connection, protocol, retro, widgets/), test/,
+            tool/make_icon.py (regenerates the launcher icons)
 tools/      SDL 3 (C) and SDL 2 (Python) gamepad checkers
 book/       The Phocon Cookbook (Typst sources; build with book/build.py)
 ```

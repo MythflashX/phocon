@@ -169,6 +169,7 @@
 #include "chapters/62-pairing.typ"
 #include "chapters/63-the-shell.typ"
 #include "chapters/64-shoulders.typ"
+#include "chapters/65-an-icon.typ"
 
 #part[Reference]
 #include "chapters/50-glossary.typ"
