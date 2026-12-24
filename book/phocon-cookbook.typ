@@ -170,6 +170,8 @@
 #include "chapters/63-the-shell.typ"
 #include "chapters/64-shoulders.typ"
 #include "chapters/65-an-icon.typ"
+#include "chapters/66-two-players.typ"
+#include "chapters/67-a-code-to-scan.typ"
 
 #part[Reference]
 #include "chapters/50-glossary.typ"
