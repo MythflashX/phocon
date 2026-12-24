@@ -141,7 +141,9 @@ class _ControllerScreenState extends State<ControllerScreen> {
                       box.maxWidth * 0.26,
                     );
                     return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      // A little room under the sticks: flush with the
+                      // bottom edge they are harder to reach and look cut off.
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
                       child: Stack(
                         children: [
                           Align(

@@ -176,21 +176,6 @@ class _StickPainter extends CustomPainter {
         ..strokeWidth = 2
         ..color = const Color(0x33FFFFFF),
     );
-    if (label != null) {
-      final text = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: TextStyle(
-            color: const Color(0x33FFFFFF),
-            fontSize: radius * 0.5,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      text.paint(canvas, centre - text.size.center(Offset.zero));
-    }
-
     // The knob travels up to the rim, so its own radius stays inside.
     final knob = centre + position * (radius - knobRadius);
     canvas.drawCircle(
@@ -201,6 +186,23 @@ class _StickPainter extends CustomPainter {
             ? const Color(0xFF3B444F)
             : const Color(0xFF4FB3A1),
     );
+
+    // Last, so it stays readable: at rest the knob sits over the middle of
+    // the pad and would otherwise hide the letter completely.
+    if (label != null) {
+      final text = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: TextStyle(
+            color: const Color(0x66FFFFFF),
+            fontSize: radius * 0.45,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      text.paint(canvas, centre - text.size.center(Offset.zero));
+    }
   }
 
   @override
