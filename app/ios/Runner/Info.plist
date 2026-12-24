@@ -4,6 +4,8 @@
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Phocon connects to the receiver on your PC over your Wi-Fi network.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Phocon uses the camera to scan the pairing code shown by your PC.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

@@ -38,7 +38,8 @@ exact application by hand, milestone by milestone.
 **Not yet verified:** a real game played to the end, and scanning a QR code
 with a physical phone's camera (the emulator has no real camera, so only the
 preview was exercised there). See "Your acceptance test" below. iOS code
-exists (Flutter) but has never been built; that needs a Mac.
+exists (Flutter) but has never been built; that needs a Mac. See "iOS"
+below for what is and is not in place.
 
 ---
 
@@ -193,6 +194,27 @@ with *all N controller slots are in use*.
 Pads are created when they are first needed, so a game started before anyone
 connects does not see three idle controllers, and kept afterwards, so a
 player who drops off Wi-Fi and comes back is still player 2 to the game.
+
+## iOS
+
+The app is Flutter, so an iOS build is plausible, but **it has never been
+compiled or run** — nobody here has a Mac. What is in place:
+
+- the Xcode project, targeting iOS 15 (the scanner plugin needs 12+)
+- landscape orientations declared
+- `NSLocalNetworkUsageDescription`, without which iOS 14+ silently refuses
+  the connection to a receiver on your own Wi-Fi
+- `NSCameraUsageDescription`, without which iOS kills the app the moment
+  the scanner opens
+
+What is still needed, all of it on a Mac: `fvm flutter build ios`, a
+signing identity, and a run on a real device. Expect the usual first-build
+Xcode arguments. Cleartext `ws://` is fine — App Transport Security covers
+`NSURLSession`, and Dart's sockets do not go through it.
+
+Sideloading onto your own phone works with a free Apple ID but the build
+expires after seven days; a paid developer account ($99/year) makes it a
+year and is the only way to put it on a friend's phone.
 
 ## Verify the gamepad
 
