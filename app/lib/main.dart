@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'connection.dart';
+import 'layout.dart';
 import 'protocol.dart';
 import 'retro.dart';
 import 'widgets/analog_stick.dart';
 import 'widgets/connection_panel.dart';
 import 'widgets/dpad.dart';
 import 'widgets/face_buttons.dart';
+import 'widgets/layout_editor.dart';
 import 'widgets/menu_buttons.dart';
 import 'widgets/scan_screen.dart';
 import 'widgets/shoulder_buttons.dart';
@@ -74,6 +76,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
     );
     _connection.addListener(_followConnection);
     _loadLastAddress();
+    _loadLayout();
   }
 
   /// Opens the panel when the player needs it, closes it when they do not.
@@ -101,6 +104,23 @@ class _ControllerScreenState extends State<ControllerScreen> {
     _port.dispose();
     _code.dispose();
     super.dispose();
+  }
+
+  /// Where the controls sit. Loaded once at startup; saved whenever a
+  /// gesture ends, so a layout survives the app being killed mid-fiddle.
+  PadLayout _layout = PadLayout.defaults;
+  bool _editing = false;
+
+  Future<void> _loadLayout() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = PadLayout.decode(prefs.getString('layout'));
+    if (mounted) setState(() => _layout = saved);
+  }
+
+  Future<void> _saveLayout(PadLayout layout) async {
+    setState(() => _layout = layout);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('layout', layout.encode());
   }
 
   Future<void> _loadLastAddress() async {
@@ -185,19 +205,26 @@ class _ControllerScreenState extends State<ControllerScreen> {
                 children: [
                   Positioned.fill(child: _controls()),
                   // The pill floats over the shell, above the menu buttons.
-                  Align(
-                    alignment: const Alignment(0, -0.97),
-                    child: ConnectionPill(
-                      key: const Key('connection-pill'),
-                      status: _connection.status,
-                      host: _host.text,
-                      player: _connection.player,
-                      onTap: () => setState(() => _panelOpen = true),
+                  if (!_editing)
+                    Align(
+                      alignment: const Alignment(0, -0.97),
+                      child: ConnectionPill(
+                        key: const Key('connection-pill'),
+                        status: _connection.status,
+                        host: _host.text,
+                        player: _connection.player,
+                        onTap: () => setState(() => _panelOpen = true),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
+            if (_editing)
+              LayoutEditorBar(
+                isDefault: _layout.isDefault,
+                onReset: () => _saveLayout(PadLayout.defaults),
+                onDone: () => setState(() => _editing = false),
+              ),
             // Outside the safe area on purpose: the panel dims the whole
             // screen, cut-out band included.
             if (_panelOpen)
@@ -209,6 +236,10 @@ class _ControllerScreenState extends State<ControllerScreen> {
                 error: _connection.error,
                 onConnect: _toggleConnection,
                 onScan: _scan,
+                onEditLayout: () => setState(() {
+                  _panelOpen = false;
+                  _editing = true;
+                }),
                 onClose: () => setState(() => _panelOpen = false),
               ),
           ],
@@ -225,73 +256,99 @@ class _ControllerScreenState extends State<ControllerScreen> {
   /// high on the right, right stick low and inboard. Everything is measured
   /// from one unit so the whole pad scales with the screen instead of
   /// drifting apart on a tablet.
+  /// Padding between the controls and the edge of the screen. Also the
+  /// reference the editor converts drag pixels against, so it lives in one
+  /// place rather than being written twice.
+  static const EdgeInsets _inset = EdgeInsets.fromLTRB(18, 6, 18, 12);
+
   Widget _controls() {
     return LayoutBuilder(
       builder: (context, box) {
         final cluster = math.min(box.maxHeight * 0.46, box.maxWidth * 0.21);
+        final area = Size(
+          box.maxWidth - _inset.horizontal,
+          box.maxHeight - _inset.vertical,
+        );
 
-        Widget at(double x, double y, Widget child) =>
-            Align(alignment: Alignment(x, y), child: child);
+        /// Builds one control at the size its placement asks for, and puts
+        /// it where the layout says. In edit mode it is wrapped instead of
+        /// being connected to anything.
+        Widget place(ControlId id, Widget Function(double size) build) {
+          final placement = _layout[id];
+          final child = build(cluster * id.baseSize * placement.scale);
+          return Align(
+            alignment: Alignment(placement.x, placement.y),
+            child: _editing
+                ? EditableControl(
+                    id: id,
+                    placement: placement,
+                    area: area,
+                    onChanged: (moved) => _saveLayout(_layout.with_(id, moved)),
+                    child: child,
+                  )
+                : child,
+          );
+        }
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
+          padding: _inset,
           child: Stack(
             children: [
-              // The shoulders own the top corners, so the clusters under
-              // them start lower than they would on their own.
-              at(
-                -1,
-                -1,
-                ShoulderButtons(
-                  side: 'l',
-                  size: cluster * 0.78,
-                  onChanged: _send,
-                ),
+              place(
+                ControlId.shoulderLeft,
+                (size) =>
+                    ShoulderButtons(side: 'l', size: size, onChanged: _send),
               ),
-              at(
-                1,
-                -1,
-                ShoulderButtons(
-                  side: 'r',
-                  size: cluster * 0.78,
-                  onChanged: _send,
-                ),
+              place(
+                ControlId.shoulderRight,
+                (size) =>
+                    ShoulderButtons(side: 'r', size: size, onChanged: _send),
               ),
-              at(
-                -0.98,
-                0,
-                AnalogStick(
-                  size: cluster * 0.84,
+              place(
+                ControlId.stickLeft,
+                (size) => AnalogStick(
+                  size: size,
                   label: 'L',
                   onChanged: (x, y) => _sendStick('left', x, y),
                 ),
               ),
-              at(0.98, 0.12, FaceButtons(size: cluster, onChanged: _send)),
-              at(-0.36, 1, DPad(size: cluster * 0.92, onChanged: _send)),
-              at(
-                0.38,
-                1,
-                AnalogStick(
-                  size: cluster * 0.84,
+              place(
+                ControlId.faceButtons,
+                (size) => FaceButtons(size: size, onChanged: _send),
+              ),
+              place(
+                ControlId.dpad,
+                (size) => DPad(size: size, onChanged: _send),
+              ),
+              place(
+                ControlId.stickRight,
+                (size) => AnalogStick(
+                  size: size,
                   label: 'R',
                   onChanged: (x, y) => _sendStick('right', x, y),
                 ),
               ),
-              at(0, -0.3, MenuButtons(size: cluster * 1.05, onChanged: _send)),
+              place(
+                ControlId.menu,
+                (size) => MenuButtons(size: size, onChanged: _send),
+              ),
               // The name, printed on the shell the way a pad carries its
-              // maker's: it also keeps the middle of the screen from
-              // looking unfinished.
-              at(
-                0,
-                -0.05,
-                Text(
-                  'PHOCON',
-                  style: Retro.label(
-                    cluster * 0.1,
-                    color: Retro.inkFaint.withValues(alpha: 0.55),
+              // maker's. Not placeable: it is decoration, and one more
+              // outlined box in edit mode would only be in the way. It is
+              // also dropped once the pad has been rearranged, because a
+              // control moved over it looks like a mistake and the player
+              // who moved it there did not ask for a logo under their thumb.
+              if (!_editing && _layout.isDefault)
+                Align(
+                  alignment: const Alignment(0, -0.05),
+                  child: Text(
+                    'PHOCON',
+                    style: Retro.label(
+                      cluster * 0.1,
+                      color: Retro.inkFaint.withValues(alpha: 0.55),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         );

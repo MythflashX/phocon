@@ -149,6 +149,7 @@ class ConnectionPanel extends StatelessWidget {
     required this.onConnect,
     required this.onClose,
     this.onScan,
+    this.onEditLayout,
   });
 
   final TextEditingController host;
@@ -162,6 +163,10 @@ class ConnectionPanel extends StatelessWidget {
   /// Fills the three fields from the receiver's QR code. Null where there is
   /// no camera to do it with, and the button is then left out.
   final VoidCallback? onScan;
+
+  /// Opens the layout editor. Lives on this panel because it is the one
+  /// place that already exists for everything that is not playing.
+  final VoidCallback? onEditLayout;
 
   @override
   Widget build(BuildContext context) {
@@ -261,6 +266,16 @@ class ConnectionPanel extends StatelessWidget {
                           maxLines: 2,
                         ),
                       ),
+                      if (onEditLayout != null) ...[
+                        _PanelButton(
+                          buttonKey: const Key('edit-layout'),
+                          label: 'LAYOUT',
+                          icon: Icons.open_with,
+                          tone: Retro.shellDeep,
+                          onTap: onEditLayout,
+                        ),
+                        const SizedBox(width: 10),
+                      ],
                       if (onScan != null) ...[
                         const SizedBox(width: 10),
                         _PanelButton(

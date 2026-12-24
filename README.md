@@ -30,6 +30,7 @@ exact application by hand, milestone by milestone.
 | A phone that does not know the pairing code is refused and cannot hold a controller slot | Automated tests against the real receiver process |
 | Two phones at once: two devices in `/dev/input`, two controllers in SDL, neither one's buttons on the other's pad | Android emulator + a second client, `tools/sdl2_gamepad_check.py`, automated tests |
 | Scanner: camera opens, previews and decodes; the link it reads fills the three fields | Android emulator (preview and permissions), automated tests of the link format and of the drawn QR decoded back to its modules |
+| The layout editor: controls drag, pinch, clamp at the edge, survive a restart, and stay inert while being moved | Android emulator + automated tests |
 | No stuck buttons: app killed, app frozen, app backgrounded, receiver stopped | Android emulator + automated tests |
 | Receiver path latency: median 0.32 ms, p95 0.41 ms | `receiver/scripts/measure_latency.py` |
 
@@ -130,6 +131,24 @@ The app remembers the address and the code. If Wi-Fi drops or the receiver resta
 reconnects by itself. Leaving the app releases the controller; returning
 reconnects.
 
+### Rearranging the pad
+
+Nobody's thumbs are the same length. Tap the lamp, then **LAYOUT**: every
+control gets an outline and a name, and you can
+
+- **drag** any of them anywhere on the screen, and
+- **pinch** to make it bigger or smaller, between half and double size.
+
+**DONE** goes back to playing, **RESET** restores the layout it shipped with.
+What you arrange is saved on the phone and used from then on, including the
+sizes. While you are editing, the controls are inert: a drag across the
+D-pad moves the D-pad rather than walking your character into a wall.
+
+Positions are stored as fractions of the screen rather than pixels, so the
+same layout means the same thing if you later use a bigger phone. The
+printed PHOCON wordmark disappears once you have moved anything — a control
+parked on top of lettering looks like a bug.
+
 ### Playing together
 
 Every phone that connects gets its own gamepad: **Phocon Virtual Gamepad 1**,
@@ -155,7 +174,7 @@ gcc ../tools/sdl_gamepad_check.c -o /tmp/sdlcheck $(pkg-config --cflags --libs s
 
 ```sh
 cd receiver && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest   # 159 tests
-cd app && fvm flutter test                                                         # 77 tests
+cd app && fvm flutter test                                                         # 98 tests
 ```
 
 Receiver tests that need `/dev/uinput` are skipped (not passed) where it is
@@ -205,6 +224,9 @@ The book's debugging reference (Part V) covers more cases.
   report how far it has squeezed. SDL still presents them to games as
   trigger axes, at 0 or full scale.
 - No rumble and no motion sensors.
+- The layout is per-phone and lives on that phone; there is no way to copy
+  one to a friend's. Controls can be moved and resized but not hidden or
+  added, so a pad you never use stays on screen, out of the way.
 - Up to eight players, and four unless asked otherwise. Every player is a
   full pad; there is no way to split one pad between two phones.
 - The QR code carries the pairing code in the clear, as a sticky note on a
@@ -216,7 +238,7 @@ The book's debugging reference (Part V) covers more cases.
 
 ```
 receiver/   Python receiver: phocon_receiver/ (server, protocol, gamepad, pairing, link), tests/, scripts/, udev/
-app/        Flutter app: lib/ (main, connection, protocol, pairing_link, retro, widgets/), test/,
+app/        Flutter app: lib/ (main, connection, protocol, pairing_link, layout, retro, widgets/), test/,
             tool/make_icon.py (regenerates the launcher icons)
 tools/      SDL 3 (C) and SDL 2 (Python) gamepad checkers
 book/       The Phocon Cookbook (Typst sources; build with book/build.py)
