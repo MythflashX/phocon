@@ -35,7 +35,10 @@ from phocon_receiver.protocol import (
 log = logging.getLogger("phocon")
 
 DEFAULT_HOST = "0.0.0.0"
-DEFAULT_PORT = 8765
+# 8770, not the 8765 this started on: 8765 is a popular choice and was
+# already taken on one of the machines Phocon runs on. The app's defaultPort
+# must match, and test_default_port_matches_the_app checks that it does.
+DEFAULT_PORT = 8770
 
 # A phone that vanishes without closing the connection (Wi-Fi lost, battery
 # dead) stops answering pings. After a missed pong the server sends a close

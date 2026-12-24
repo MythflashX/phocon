@@ -3,7 +3,7 @@
 // Must match receiver/phocon_receiver/link.py. One URL carries everything
 // the phone needs:
 //
-//     phocon://192.168.1.42:8765?code=636512
+//     phocon://192.168.1.42:8770?code=636512
 //
 // The code is missing when the receiver runs with --no-pairing, and then the
 // app must send an empty code rather than invent one.

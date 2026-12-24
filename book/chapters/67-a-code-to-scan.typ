@@ -16,7 +16,7 @@ who has never seen the app.
 #step[Concepts]
 
 *The slowest part of starting a game.* Everything else in Phocon takes
-seconds. Reading `192.168.1.42`, `8765` and `636512` off a monitor across
+seconds. Reading `192.168.1.42`, `8770` and `636512` off a monitor across
 the room and typing them into three boxes on a phone keyboard takes a
 minute and goes wrong about a third of the time — a transposed digit gives
 "wrong pairing code", a wrong last octet gives a timeout, and neither
@@ -25,7 +25,7 @@ error says which of the three fields is at fault.
 *One link, not three fields.* The receiver prints a single URL:
 
 ```output
-phocon://192.168.1.42:8765?code=636512
+phocon://192.168.1.42:8770?code=636512
 ```
 
 `phocon:` rather than `http:` on purpose. Nothing should ever try to fetch
@@ -122,9 +122,9 @@ The receiver prints a square under the usual lines; tapping *SCAN* in the
 app opens the camera, and the three fields fill themselves.
 
 ```output
-INFO phone can connect to 192.168.1.42 port 8765
+INFO phone can connect to 192.168.1.42 port 8770
 
-  Scan this in the Phocon app  (phocon://192.168.1.42:8765?code=636512)
+  Scan this in the Phocon app  (phocon://192.168.1.42:8770?code=636512)
 
   █████████████████████████████████████
   ████ ▄▄▄▄▄ ██▀▀ █▀ ▀█▀▀▄▀█ ▄▄▄▄▄ ████

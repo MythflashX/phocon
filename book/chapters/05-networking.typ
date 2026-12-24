@@ -15,8 +15,8 @@ router hands them out. Private addresses are not reachable from the internet, bu
 phones on a shared or café network.
 
 A *port* is a number (1–65535) that identifies one program on a machine. The
-Phocon receiver listens on TCP port *8765*, so the phone connects to
-`PC-address:8765`.
+Phocon receiver listens on TCP port *8770*, so the phone connects to
+`PC-address:8770`.
 
 Find your PC's address with:
 
@@ -82,7 +82,7 @@ A WebSocket starts life as an ordinary HTTP request and then "upgrades":
 
 ```output
 Phone → PC   GET / HTTP/1.1
-             Host: 192.168.1.42:8765
+             Host: 192.168.1.42:8770
              Upgrade: websocket
              Connection: Upgrade
              Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
@@ -124,8 +124,8 @@ improvement.
 == Common network obstacles
 
 / Firewall: Arch-based systems ship with no firewall enabled, but if you use
-  one you must allow the port, for example `sudo ufw allow 8765/tcp` or
-  `sudo firewall-cmd --add-port=8765/tcp`.
+  one you must allow the port, for example `sudo ufw allow 8770/tcp` or
+  `sudo firewall-cmd --add-port=8770/tcp`.
 / Client isolation: Guest networks and some public Wi-Fi block devices from
   talking to each other. The phone then cannot reach the PC at all.
 / Different networks: A phone on mobile data, or on a separate 5 GHz "guest"

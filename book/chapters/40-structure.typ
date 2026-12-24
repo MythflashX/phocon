@@ -80,11 +80,24 @@ These values are duplicated in Python and Dart, and must stay identical.
   columns: (auto, auto, auto),
   table.header([Concept], [Python (receiver)], [Dart (app)]),
   [Button names], [`BUTTON_CODES` keys, `gamepad.py`], [`buttonNames`, `protocol.dart`],
-  [Protocol version], [`PROTOCOL_VERSION = 1`], [`protocolVersion = 1`],
-  [Default port], [`DEFAULT_PORT = 8765`], [`defaultPort = 8765`],
+  [Protocol version], [`PROTOCOL_VERSION = 2`], [`protocolVersion = 2`],
+  [Default port], [`DEFAULT_PORT = 8770`], [`defaultPort = 8770`],
   [Busy close code], [`CLOSE_BUSY = 4001`], [`closeBusy = 4001`],
   [Message size limit], [`MAX_MESSAGE_BYTES = 256`], [(messages are ~50 bytes)],
 )
+
+Duplication that must stay identical is duplication worth a test. The port
+has one: `test_default_port_matches_the_app` reads `defaultPort` out of
+`protocol.dart` and compares it to `DEFAULT_PORT`, so changing one side
+alone fails the receiver suite rather than quietly stranding a first-time
+user on a port nothing is listening to.
+
+The port was *8765* until after milestone 13, which is the number the logs
+in the earlier chapters show. It moved to 8770 because 8765 is a popular
+choice and was already taken on one of the machines Phocon runs on — the
+kind of collision worth avoiding by default rather than explaining in
+troubleshooting. Nothing about the protocol depends on the number, and
+`--port` has always been there.
 
 == Controller mapping, end to end
 

@@ -7,7 +7,7 @@ validation, uinput and the kernel. It does not include the phone or Wi-Fi;
 see the receiver's "last network round-trip" log line for those.
 
 Usage (receiver running, no phone connected):
-    python scripts/measure_latency.py [--count 200] [--url ws://127.0.0.1:8765]
+    python scripts/measure_latency.py [--count 200] [--url ws://127.0.0.1:8770]
 """
 
 import argparse
@@ -63,7 +63,7 @@ async def measure(url: str, count: int) -> list[float]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--url", default="ws://127.0.0.1:8765")
+    parser.add_argument("--url", default="ws://127.0.0.1:8770")
     parser.add_argument("--count", type=int, default=200)
     args = parser.parse_args()
     samples = sorted(asyncio.run(measure(args.url, args.count)))

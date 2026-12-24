@@ -39,7 +39,7 @@
 / Nagle's algorithm: TCP's batching of small writes; disabled with
   `TCP_NODELAY`.
 / Ping/pong: WebSocket keep-alive frames used to detect dead peers.
-/ Port: A number identifying one program on a machine; Phocon uses 8765.
+/ Port: A number identifying one program on a machine; Phocon uses 8770.
 / Private address: An address such as `192.168.x.x` used inside a local
   network.
 / RTT: Round-trip time: there and back again.

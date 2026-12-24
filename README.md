@@ -75,10 +75,10 @@ It prints the address to type on the phone:
 INFO created virtual gamepad at /dev/input/event17 (Phocon Virtual Gamepad 1)
 INFO up to 4 players; each phone that connects gets its own gamepad
 INFO pairing code: 135 791  (type it into the app once)
-INFO listening on ws://0.0.0.0:8765
-INFO phone can connect to 192.168.1.42 port 8765
+INFO listening on ws://0.0.0.0:8770
+INFO phone can connect to 192.168.1.42 port 8770
 
-  Scan this in the Phocon app  (phocon://192.168.1.42:8765?code=135791)
+  Scan this in the Phocon app  (phocon://192.168.1.42:8770?code=135791)
 
   █████████████████████████████████████
   ████ ▄▄▄▄▄ ██▀▀ █▀ ▀█▀▀▄▀█ ▄▄▄▄▄ ████
@@ -154,7 +154,7 @@ gcc ../tools/sdl_gamepad_check.c -o /tmp/sdlcheck $(pkg-config --cflags --libs s
 ## Run the tests
 
 ```sh
-cd receiver && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest   # 158 tests
+cd receiver && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest   # 159 tests
 cd app && fvm flutter test                                                         # 77 tests
 ```
 
@@ -181,8 +181,8 @@ These need your hardware; the author could not run them.
 | Symptom | Fix |
 |---|---|
 | `cannot create virtual gamepad: … Permission denied` | Install the udev rule (above), then log out and in. |
-| `cannot listen on 0.0.0.0:8765: … address already in use` | Another receiver is running: `ss -ltnp \| grep 8765`. |
-| App: *No answer from …* | Firewall or different network. Allow TCP 8765 — `sudo ufw allow 8765/tcp`, or on firewalld (Fedora, and Arch with firewalld running) `sudo firewall-cmd --add-port=8765/tcp` and `--permanent --add-port=8765/tcp` to keep it. A phone that pings the PC but cannot open the port is being blocked by the firewall: firewalld's default `public` zone rejects it with "no route to host". Guest Wi-Fi often isolates devices; turn off VPN on the phone. |
+| `cannot listen on 0.0.0.0:8770: … address already in use` | Another receiver is running: `ss -ltnp \| grep 8770`. |
+| App: *No answer from …* | Firewall or different network. Allow TCP 8770 — `sudo ufw allow 8770/tcp`, or on firewalld (Fedora, and Arch with firewalld running) `sudo firewall-cmd --add-port=8770/tcp` and `--permanent --add-port=8770/tcp` to keep it. A phone that pings the PC but cannot open the port is being blocked by the firewall: firewalld's default `public` zone rejects it with "no route to host". Guest Wi-Fi often isolates devices; turn off VPN on the phone. |
 | App: *Cannot reach … (Connection refused)* | Receiver not running, or wrong port. |
 | App: *The PC is full: all N controller slots are in use* | Someone is on every pad. Disconnect a phone, or restart the receiver with a higher `--players`. |
 | App: *That is not a Phocon code* while scanning | The camera is reading some other QR code. Point it at the square the receiver printed. |

@@ -6,7 +6,7 @@ receiver prints its own details as a QR code; the app's camera reads them.
 
 The link is one URL:
 
-    phocon://192.168.1.42:8765?code=636512
+    phocon://192.168.1.42:8770?code=636512
 
 A private scheme, not http, because nothing should ever try to fetch it: it
 is a set of connection details, meaningful only to the Phocon app. The code

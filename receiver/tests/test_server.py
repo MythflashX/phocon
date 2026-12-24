@@ -5,7 +5,9 @@ The fake lets these tests run anywhere, without /dev/uinput.
 
 import asyncio
 import json
+import re
 import subprocess
+from pathlib import Path
 
 import pytest
 from websockets.asyncio.client import connect
@@ -532,3 +534,22 @@ def test_a_qr_code_that_cannot_be_drawn_is_not_fatal(monkeypatch, capsys):
     monkeypatch.setattr(server, "qr_lines", broken)
     server.show_invitation("192.168.1.42", 8765, "636512")
     assert "█" not in capsys.readouterr().out
+
+
+def test_default_port_matches_the_app():
+    """The two halves of Phocon must agree on the port they assume.
+
+    The app's default is what its three fields start with, and the receiver's
+    is what it listens on when nobody says otherwise. When they disagree, a
+    first-time user types the right address into a receiver that is not
+    there. Read from the Dart source rather than duplicated here, so that
+    changing one side without the other fails rather than drifts.
+    """
+    protocol_dart = (
+        Path(__file__).resolve().parents[2] / "app" / "lib" / "protocol.dart"
+    )
+    found = re.search(
+        r"^const int defaultPort = (\d+);", protocol_dart.read_text(), re.MULTILINE
+    )
+    assert found, "defaultPort not found in app/lib/protocol.dart"
+    assert int(found.group(1)) == server.DEFAULT_PORT

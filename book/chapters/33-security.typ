@@ -8,7 +8,7 @@ deliberately not protect against.
 
 == What the receiver exposes
 
-- *A TCP port (8765) on every interface* by default. Anyone who can reach the
+- *A TCP port (8770) on every interface* by default. Anyone who can reach the
   PC on that port can connect, if no phone is already connected.
 - *Eight gamepad buttons* in this edition, ten and two sticks after
   @ch-start-select and @ch-sticks. That is the entire effect a connected
@@ -60,9 +60,9 @@ Consequences and mitigations:
   shared offices). Stop it when you are not playing.
 + *Limit the interface*: `phocon-receiver --host 192.168.1.42` listens only on
   that address, not on VPN, Docker or other interfaces.
-+ *Use the firewall* to allow port 8765 only from your phone's address, for
++ *Use the firewall* to allow port 8770 only from your phone's address, for
   example with ufw:
-  `sudo ufw allow from 192.168.1.50 to any port 8765 proto tcp`.
+  `sudo ufw allow from 192.168.1.50 to any port 8770 proto tcp`.
 + Once your phone is connected, nobody else can take over, because of the
   one-controller rule. Before that, the first device to connect wins.
 
@@ -80,5 +80,5 @@ traffic itself is still unencrypted, so the rest of this chapter stands.
 - ☐ `ls -l /dev/uinput` shows access only through the ACL (`+`), not
   world-writable permissions such as `crw-rw-rw-`.
 - ☐ On untrusted networks, the receiver is not running.
-- ☐ If you share the network, the firewall restricts port 8765 or `--host`
+- ☐ If you share the network, the firewall restricts port 8770 or `--host`
   limits the interface.

@@ -3,7 +3,10 @@
 import 'dart:convert';
 
 /// Default TCP port of the Phocon receiver.
-const int defaultPort = 8765;
+///
+/// Must equal DEFAULT_PORT in receiver/phocon_receiver/server.py; a receiver
+/// test reads this line and fails if the two drift apart.
+const int defaultPort = 8770;
 
 /// Protocol version this app speaks; the receiver announces its own in
 /// "welcome". Version 2 added the hello handshake.
