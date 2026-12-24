@@ -1,6 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Phocon talks to the PC over the local network. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The camera reads the pairing QR code the receiver prints. Nothing is
+         photographed or stored: the frames go to the barcode decoder and are
+         dropped. The feature is optional, so the app still installs on a
+         phone without a camera. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:label="Phocon"
         android:name="${applicationName}"

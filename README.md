@@ -11,7 +11,7 @@ connection needed.
 Start / Select, L1 / L2 / R1 / R2, and two analog sticks.
 
 ```
-Phone (Flutter app) ──WebSocket over Wi-Fi──▶ PC (Python receiver) ──uinput──▶ "Phocon Virtual Gamepad" ──▶ game
+Phone (Flutter app) ──WebSocket over Wi-Fi──▶ PC (Python receiver) ──uinput──▶ "Phocon Virtual Gamepad 1…N" ──▶ game
 ```
 
 The companion book, *The Phocon Cookbook* (`book/`), teaches how to build this
@@ -26,15 +26,17 @@ exact application by hand, milestone by milestone.
 | Receiver creates the gamepad; Linux/udev class it as a joystick | `evtest`, `udevadm`, automated tests |
 | SDL 3.4 and SDL 2.32 auto-map all 10 buttons and both sticks with correct labels | `tools/sdl_gamepad_check.c`, `tools/sdl2_gamepad_check.py` |
 | Android app → receiver → gamepad: all fourteen buttons, both sticks, pairing | Android emulator (Android 17 image) |
-| A phone that does not know the pairing code is refused and cannot hold the controller slot | Automated tests against the real receiver process |
+| A physical phone over real Wi-Fi: buttons and sticks reached the gamepad, 48.7 ms round-trip | Xiaomi 2201123G → a second Linux machine on the same Wi-Fi |
+| A phone that does not know the pairing code is refused and cannot hold a controller slot | Automated tests against the real receiver process |
+| Two phones at once: two devices in `/dev/input`, two controllers in SDL, neither one's buttons on the other's pad | Android emulator + a second client, `tools/sdl2_gamepad_check.py`, automated tests |
+| Scanner: camera opens, previews and decodes; the link it reads fills the three fields | Android emulator (preview and permissions), automated tests of the link format and of the drawn QR decoded back to its modules |
 | No stuck buttons: app killed, app frozen, app backgrounded, receiver stopped | Android emulator + automated tests |
 | Receiver path latency: median 0.32 ms, p95 0.41 ms | `receiver/scripts/measure_latency.py` |
 
-**Not yet verified:** a physical phone over real Wi-Fi, and a real game. See
-"Your acceptance test" below. The emulator reaches the receiver over the
-host's loopback, so it exercises everything except real Wi-Fi latency and
-touch hardware. iOS code exists (Flutter) but has never been built; that
-needs a Mac.
+**Not yet verified:** a real game played to the end, and scanning a QR code
+with a physical phone's camera (the emulator has no real camera, so only the
+preview was exercised there). See "Your acceptance test" below. iOS code
+exists (Flutter) but has never been built; that needs a Mac.
 
 ---
 
@@ -70,11 +72,23 @@ sudo udevadm control --reload && sudo udevadm trigger --name-match=uinput
 It prints the address to type on the phone:
 
 ```
-INFO created virtual gamepad at /dev/input/event17
+INFO created virtual gamepad at /dev/input/event17 (Phocon Virtual Gamepad 1)
+INFO up to 4 players; each phone that connects gets its own gamepad
 INFO pairing code: 135 791  (type it into the app once)
 INFO listening on ws://0.0.0.0:8765
-INFO phone can connect to 192.168.1.42 port 8765 (wlan0)
+INFO phone can connect to 192.168.1.42 port 8765
+
+  Scan this in the Phocon app  (phocon://192.168.1.42:8765?code=135791)
+
+  █████████████████████████████████████
+  ████ ▄▄▄▄▄ ██▀▀ █▀ ▀█▀▀▄▀█ ▄▄▄▄▄ ████
+  ████ █   █ █ ▄▀▀█▀█  ▀ ▄▀█ █   █ ████
+                  … 19 rows …
+  █████████████████████████████████████
 ```
+
+Tap **SCAN** in the app and point the phone at that square: the address,
+port and code fill themselves in. Typing them by hand still works.
 
 The pairing code is kept in `~/.config/phocon/pairing-code` (readable only by
 you) and stays the same across restarts, so the app can reconnect by itself.
@@ -82,6 +96,7 @@ Stop the receiver with Ctrl+C: every held button is released and both sticks
 are centred.
 
 Options: `--host ADDRESS` (listen on one interface only), `--port N`,
+`--players N` (how many phones may play at once, 1-8, default 4),
 `--verbose` (log every press and stick move), `--new-code` (replace the saved
 code), `--code CODE` (use one code for this run only), `--no-pairing` (accept
 any phone on the network: unsafe, and only sensible on a network you fully
@@ -104,30 +119,43 @@ devices but not for publishing to an app store.
 ## Use it
 
 1. Start the receiver on the PC.
-2. Open Phocon on the phone. On a first run it asks for the address and the
-   six-digit pairing code the receiver printed; type them and tap
-   **Connect**. The panel closes itself and the lamp at the top turns green.
-   The code stays the same across restarts, so it is typed once. To change
-   the address later, tap the lamp.
-3. Start your game. It sees a controller named **Phocon Virtual Gamepad**.
+2. Open Phocon on the phone. On a first run it asks for the address, port and
+   the six-digit pairing code. Tap **SCAN** and point the camera at the QR
+   code in the terminal, or type the three fields and tap **Connect**. The
+   panel closes itself and the lamp at the top turns green, with a red badge
+   saying which player you are.
+3. Start your game. It sees a controller named **Phocon Virtual Gamepad 1**.
 
 The app remembers the address and the code. If Wi-Fi drops or the receiver restarts, it
 reconnects by itself. Leaving the app releases the controller; returning
-reconnects. Only one phone can be connected at a time.
+reconnects.
+
+### Playing together
+
+Every phone that connects gets its own gamepad: **Phocon Virtual Gamepad 1**,
+**2**, and so on, each a separate device in `/dev/input` and a separate
+controller in the game. The pairing code is the machine's, not the player's,
+so a friend scans the same QR code. The receiver allows four players unless
+`--players` says otherwise, and turns away the phone after the last slot
+with *all N controller slots are in use*.
+
+Pads are created when they are first needed, so a game started before anyone
+connects does not see three idle controllers, and kept afterwards, so a
+player who drops off Wi-Fi and comes back is still player 2 to the game.
 
 ## Verify the gamepad
 
 ```sh
 cd receiver
-.venv/bin/python -m evdev.evtest                  # pick "Phocon Virtual Gamepad", press buttons
+.venv/bin/python -m evdev.evtest                  # pick "Phocon Virtual Gamepad 1", press buttons
 gcc ../tools/sdl_gamepad_check.c -o /tmp/sdlcheck $(pkg-config --cflags --libs sdl3) && /tmp/sdlcheck
 ```
 
 ## Run the tests
 
 ```sh
-cd receiver && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest   # 129 tests
-cd app && fvm flutter test                                                         # 58 tests
+cd receiver && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest   # 158 tests
+cd app && fvm flutter test                                                         # 77 tests
 ```
 
 Receiver tests that need `/dev/uinput` are skipped (not passed) where it is
@@ -142,7 +170,7 @@ These need your hardware; the author could not run them.
 2. Walk out of Wi-Fi range (or turn Wi-Fi off on the phone) while holding a
    button: the receiver must release it within about 5 seconds.
 3. A real game or emulator (for example SuperTuxKart, RetroArch, or any Steam
-   game with controller support): it must list *Phocon Virtual Gamepad*, and
+   game with controller support): it must list *Phocon Virtual Gamepad 1*, and
    A/B/X/Y, the D-pad, the shoulders and both sticks must match the
    on-screen prompts.
 4. Network latency: play for a minute, disconnect, and read the receiver's
@@ -156,7 +184,9 @@ These need your hardware; the author could not run them.
 | `cannot listen on 0.0.0.0:8765: … address already in use` | Another receiver is running: `ss -ltnp \| grep 8765`. |
 | App: *No answer from …* | Firewall or different network. Allow TCP 8765 — `sudo ufw allow 8765/tcp`, or on firewalld (Fedora, and Arch with firewalld running) `sudo firewall-cmd --add-port=8765/tcp` and `--permanent --add-port=8765/tcp` to keep it. A phone that pings the PC but cannot open the port is being blocked by the firewall: firewalld's default `public` zone rejects it with "no route to host". Guest Wi-Fi often isolates devices; turn off VPN on the phone. |
 | App: *Cannot reach … (Connection refused)* | Receiver not running, or wrong port. |
-| App: *Another controller is already connected* | Disconnect the other phone (only one at a time). |
+| App: *The PC is full: all N controller slots are in use* | Someone is on every pad. Disconnect a phone, or restart the receiver with a higher `--players`. |
+| App: *That is not a Phocon code* while scanning | The camera is reading some other QR code. Point it at the square the receiver printed. |
+| Scanning does nothing and the camera is black | Phocon was refused the camera. Allow it in Android Settings → Apps → Phocon → Permissions, or type the three fields instead. |
 | Game ignores the controller | Start the receiver **before** the game; some games only scan at start-up. |
 
 The book's debugging reference (Part V) covers more cases.
@@ -175,15 +205,18 @@ The book's debugging reference (Part V) covers more cases.
   report how far it has squeezed. SDL still presents them to games as
   trigger axes, at 0 or full scale.
 - No rumble and no motion sensors.
-- One controller (one phone) at a time.
+- Up to eight players, and four unless asked otherwise. Every player is a
+  full pad; there is no way to split one pad between two phones.
+- The QR code carries the pairing code in the clear, as a sticky note on a
+  monitor would. Anyone who can photograph your screen can join the game.
 - The phone's own touch-to-network delay and real-Wi-Fi latency are not yet
   measured.
 
 ## Repository layout
 
 ```
-receiver/   Python receiver: phocon_receiver/ (server, protocol, gamepad, pairing), tests/, scripts/, udev/
-app/        Flutter app: lib/ (main, connection, protocol, retro, widgets/), test/,
+receiver/   Python receiver: phocon_receiver/ (server, protocol, gamepad, pairing, link), tests/, scripts/, udev/
+app/        Flutter app: lib/ (main, connection, protocol, pairing_link, retro, widgets/), test/,
             tool/make_icon.py (regenerates the launcher icons)
 tools/      SDL 3 (C) and SDL 2 (Python) gamepad checkers
 book/       The Phocon Cookbook (Typst sources; build with book/build.py)

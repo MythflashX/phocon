@@ -12,6 +12,7 @@ import 'widgets/connection_panel.dart';
 import 'widgets/dpad.dart';
 import 'widgets/face_buttons.dart';
 import 'widgets/menu_buttons.dart';
+import 'widgets/scan_screen.dart';
 import 'widgets/shoulder_buttons.dart';
 
 Future<void> main() async {
@@ -130,6 +131,22 @@ class _ControllerScreenState extends State<ControllerScreen> {
     await _connection.connect(host, port, code);
   }
 
+  /// Reads the receiver's QR code into the three fields, then connects.
+  ///
+  /// Scanning is a way of filling the form, so what it fills stays visible
+  /// and editable: if the camera reads a code from an old session, the user
+  /// can see that and fix it rather than wonder why nothing answers.
+  Future<void> _scan() async {
+    final link = await scanPairingCode(context);
+    if (link == null || !mounted) return;
+    setState(() {
+      _host.text = link.host;
+      _port.text = '${link.port}';
+      _code.text = link.code;
+    });
+    await _toggleConnection();
+  }
+
   void _send(String name, bool pressed) {
     if (pressed) HapticFeedback.lightImpact();
     _connection.sendButton(name, pressed);
@@ -174,6 +191,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
                       key: const Key('connection-pill'),
                       status: _connection.status,
                       host: _host.text,
+                      player: _connection.player,
                       onTap: () => setState(() => _panelOpen = true),
                     ),
                   ),
@@ -190,6 +208,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
                 status: _connection.status,
                 error: _connection.error,
                 onConnect: _toggleConnection,
+                onScan: _scan,
                 onClose: () => setState(() => _panelOpen = false),
               ),
           ],

@@ -57,6 +57,7 @@ class PhoconConnection extends ChangeNotifier {
   ConnectionStatus _status = ConnectionStatus.disconnected;
   String? _error;
   WebSocket? _socket;
+  int? _player;
 
   String _host = '';
   int _port = defaultPort;
@@ -72,6 +73,11 @@ class PhoconConnection extends ChangeNotifier {
   Timer? _welcomeTimer;
 
   ConnectionStatus get status => _status;
+
+  /// Which gamepad this phone was given, counting from 1, or null when not
+  /// connected. The receiver can run several players at once, and a player
+  /// needs to know which pad on the PC is theirs.
+  int? get player => _player;
 
   /// Human-readable reason for the last failure, or null.
   String? get error => _error;
@@ -201,6 +207,10 @@ class PhoconConnection extends ChangeNotifier {
       case 'welcome' when message['protocol'] == protocolVersion:
         _welcomeTimer?.cancel();
         _attempt = 0;
+        // Receivers before milestone 13 send no player number; one player is
+        // the right answer for them.
+        final seat = message['player'];
+        _player = seat is int && seat >= 1 ? seat : 1;
         _setStatus(ConnectionStatus.connected, error: null);
       case 'welcome':
         _dropSocket(WebSocketStatus.normalClosure);
@@ -221,7 +231,14 @@ class PhoconConnection extends ChangeNotifier {
     _socket = null;
     _welcomeTimer?.cancel();
     if (socket.closeCode == closeBusy) {
-      _failed('Another controller is already connected to this PC.', false);
+      // The receiver says how many slots it has; its words beat a guess.
+      final reason = socket.closeReason ?? '';
+      _failed(
+        reason.isEmpty
+            ? 'Every controller slot on this PC is in use.'
+            : 'The PC is full: $reason.',
+        false,
+      );
     } else if (socket.closeCode == closeUnauthorized) {
       // Retrying cannot help: the code, or the app, has to change.
       _failed(
@@ -265,6 +282,7 @@ class PhoconConnection extends ChangeNotifier {
   }
 
   void _setStatus(ConnectionStatus status, {String? error}) {
+    if (status != ConnectionStatus.connected) _player = null;
     _status = status;
     _error = error;
     notifyListeners();

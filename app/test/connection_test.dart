@@ -13,14 +13,25 @@ class FakeReceiver {
     this.welcome = true,
     this.protocol = protocolVersion,
     this.requiredCode,
+    this.player,
   });
 
   final bool welcome;
   final int protocol;
 
+  /// The gamepad number the receiver hands out, or null to send a welcome
+  /// with no player field, as receivers before milestone 13 do.
+  final int? player;
+
   /// When set, a phone that sends another code is refused, as the real
   /// receiver refuses it.
   final String? requiredCode;
+
+  Map<String, Object?> _welcome() => {
+    'type': 'welcome',
+    'protocol': protocol,
+    if (player != null) 'player': player,
+  };
 
   late final HttpServer _server;
   final sockets = <WebSocket>[];
@@ -38,7 +49,7 @@ class FakeReceiver {
       final socket = await WebSocketTransformer.upgrade(request);
       sockets.add(socket);
       if (welcome && requiredCode == null) {
-        socket.add(jsonEncode({'type': 'welcome', 'protocol': protocol}));
+        socket.add(jsonEncode(_welcome()));
       }
       socket.listen((data) {
         final message = jsonDecode(data as String) as Map<String, dynamic>;
@@ -46,7 +57,7 @@ class FakeReceiver {
           hello = message;
           if (requiredCode == null) return;
           if (message['code'] == requiredCode) {
-            socket.add(jsonEncode({'type': 'welcome', 'protocol': protocol}));
+            socket.add(jsonEncode(_welcome()));
           } else {
             socket.add(
               jsonEncode({'type': 'error', 'message': 'wrong pairing code'}),
@@ -130,7 +141,7 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       final socket = await WebSocketTransformer.upgrade(request);
-      await socket.close(closeBusy, 'another controller is connected');
+      await socket.close(closeBusy, 'all 2 controller slots are in use');
     });
     final connection = fastConnection();
     addTearDown(() => server.close(force: true));
@@ -138,7 +149,7 @@ void main() {
 
     await connection.connect('127.0.0.1', server.port);
     await until(() => connection.status == ConnectionStatus.disconnected);
-    expect(connection.error, contains('Another controller'));
+    expect(connection.error, contains('all 2 controller slots are in use'));
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect(connection.status, ConnectionStatus.disconnected);
   });
@@ -316,5 +327,35 @@ void main() {
     expect(connection.status, ConnectionStatus.disconnected);
     expect(connection.error, contains('six digits'));
     expect(receiver.sockets, isEmpty);
+  });
+
+  // --------------------------------------------------------- milestone 13
+
+  test('the welcome says which gamepad this phone was given', () async {
+    final receiver = FakeReceiver(player: 2);
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    expect(connection.player, isNull);
+    await connection.connect('127.0.0.1', receiver.port);
+    await until(() => connection.status == ConnectionStatus.connected);
+    expect(connection.player, 2);
+
+    await connection.disconnect();
+    expect(connection.player, isNull); // no stale badge once offline
+  });
+
+  test('a receiver that names no player counts as player 1', () async {
+    final receiver = FakeReceiver(); // welcome without the field
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    await connection.connect('127.0.0.1', receiver.port);
+    await until(() => connection.status == ConnectionStatus.connected);
+    expect(connection.player, 1);
   });
 }

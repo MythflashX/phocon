@@ -18,9 +18,9 @@ import pytest
 from evdev import InputDevice, ecodes, list_devices
 from websockets.asyncio.client import connect
 
-from phocon_receiver.gamepad import DEVICE_NAME, scale_axis
+from phocon_receiver.gamepad import device_name, scale_axis
 from phocon_receiver.protocol import PROTOCOL_VERSION
-from phocon_receiver.server import CLOSE_UNAUTHORIZED
+from phocon_receiver.server import CLOSE_BUSY, CLOSE_UNAUTHORIZED
 
 # A fixed code keeps these tests away from the user's own saved one.
 TEST_CODE = "135791"
@@ -36,10 +36,10 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def start_receiver(port: int) -> subprocess.Popen:
+def start_receiver(port: int, *extra: str) -> subprocess.Popen:
     process = subprocess.Popen(
         [sys.executable, "-m", "phocon_receiver", "--host", "127.0.0.1"]
-        + ["--port", str(port), "--code", TEST_CODE],
+        + ["--port", str(port), "--code", TEST_CODE, *extra],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -63,13 +63,13 @@ async def pair(client) -> dict:
     return json.loads(await client.recv())
 
 
-def open_gamepad() -> InputDevice:
+def open_gamepad(player: int = 1) -> InputDevice:
     for path in list_devices():
         device = InputDevice(path)
-        if device.name == DEVICE_NAME:
+        if device.name == device_name(player):
             return device
         device.close()
-    raise RuntimeError("Phocon gamepad not found")
+    raise RuntimeError(f"Phocon gamepad {player} not found")
 
 
 class EventRecorder(threading.Thread):
@@ -270,3 +270,84 @@ def test_busy_port_is_reported_without_a_traceback():
     assert result.returncode == 1
     assert "cannot listen on 127.0.0.1" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+# ----------------------------------------------------------- milestone 13
+
+
+def test_two_phones_drive_two_real_gamepads_at_once():
+    """The whole point, end to end: two WebSockets, two devices in /dev/input.
+
+    Player 2's pad only exists once the second phone has connected, so it is
+    opened after the handshake rather than before.
+    """
+    port = free_port()
+    receiver = start_receiver(port, "--players", "2")
+    try:
+        first = EventRecorder(open_gamepad(1))
+        first.start()
+        recorders = [first]
+
+        async def both_play():
+            url = f"ws://127.0.0.1:{port}"
+            async with connect(url) as one, connect(url) as two:
+                assert (await pair(one))["player"] == 1
+                assert (await pair(two))["player"] == 2
+                second = EventRecorder(open_gamepad(2))
+                second.start()
+                recorders.append(second)
+                await one.send(
+                    json.dumps({"type": "button", "name": "a", "pressed": True})
+                )
+                await two.send(
+                    json.dumps({"type": "button", "name": "b", "pressed": True})
+                )
+                await asyncio.sleep(0.3)
+
+        asyncio.run(both_play())
+        time.sleep(0.3)  # let the release-on-disconnect events arrive
+        receiver.send_signal(signal.SIGTERM)
+        assert receiver.wait(timeout=5) == 0
+        for recorder in recorders:
+            recorder.join(timeout=2)
+        # Each press landed on its own device, and on no other.
+        assert first.events == [(ecodes.BTN_A, 1), (ecodes.BTN_A, 0)]
+        assert recorders[1].events == [(ecodes.BTN_B, 1), (ecodes.BTN_B, 0)]
+    finally:
+        receiver.kill()
+
+
+def test_a_third_phone_is_turned_away_from_a_two_player_receiver():
+    port = free_port()
+    receiver = start_receiver(port, "--players", "2")
+    try:
+
+        async def three_try():
+            url = f"ws://127.0.0.1:{port}"
+            async with connect(url) as one, connect(url) as two:
+                assert (await pair(one))["player"] == 1
+                assert (await pair(two))["player"] == 2
+                async with connect(url) as three:
+                    await three.send(
+                        json.dumps(
+                            {
+                                "type": "hello",
+                                "protocol": PROTOCOL_VERSION,
+                                "code": TEST_CODE,
+                            }
+                        )
+                    )
+                    try:
+                        await asyncio.wait_for(three.recv(), timeout=2)
+                    except Exception as exc:  # ConnectionClosedError
+                        return exc.rcvd.code, exc.rcvd.reason
+            raise AssertionError("the third phone was not turned away")
+
+        assert asyncio.run(three_try()) == (
+            CLOSE_BUSY,
+            "all 2 controller slots are in use",
+        )
+        receiver.send_signal(signal.SIGTERM)
+        assert receiver.wait(timeout=5) == 0
+    finally:
+        receiver.kill()

@@ -2,11 +2,31 @@
 
 Milestone 8 adds the two analog sticks, which are absolute axes (EV_ABS)
 rather than buttons (EV_KEY): a button is down or up, an axis has a position.
+
+Milestone 13 adds the pool: one device per player, so two phones on the same
+Wi-Fi are two gamepads on the same PC rather than one phone waiting its turn.
 """
 
 from evdev import AbsInfo, UInput, UInputError, ecodes
 
 DEVICE_NAME = "Phocon Virtual Gamepad"
+
+# How many phones may play at once by default, and the most that may be asked
+# for. Four is what couch games and most consoles assume; the ceiling only
+# keeps a typo from asking the kernel for a hundred devices.
+DEFAULT_PLAYERS = 4
+MAX_PLAYERS = 8
+
+
+def device_name(player: int) -> str:
+    """The kernel name of one player's pad.
+
+    Every pad is numbered, player 1 included. Two devices with one name are
+    indistinguishable in a game's controller list, and a game that remembers
+    "Phocon Virtual Gamepad 2" should get the same pad next time.
+    """
+    return f"{DEVICE_NAME} {player}"
+
 
 # Protocol button name -> Linux input event code.
 # A/B/X/Y follow the Xbox convention that SDL expects for non-Sony pads:
@@ -60,7 +80,9 @@ class GamepadUnavailable(RuntimeError):
 class VirtualGamepad:
     """Owns one uinput device and remembers which buttons are currently held."""
 
-    def __init__(self) -> None:
+    def __init__(self, player: int = 1) -> None:
+        self.player = player
+        self.name = device_name(player)
         # fuzz=0: the phone sends exact numbers, so the kernel must not
         # smooth them. flat=0: the dead zone is applied on the phone, where
         # the thumb is, not here.
@@ -76,7 +98,7 @@ class VirtualGamepad:
         try:
             self._device = UInput(
                 capabilities,
-                name=DEVICE_NAME,
+                name=self.name,
                 vendor=0x0000,
                 product=0x0000,
                 version=1,
@@ -84,7 +106,7 @@ class VirtualGamepad:
             )
         except (OSError, UInputError) as exc:
             raise GamepadUnavailable(
-                f"cannot create virtual gamepad: {exc}. "
+                f"cannot create virtual gamepad {player}: {exc}. "
                 "Is the uinput module loaded and /dev/uinput writable by you?"
             ) from exc
         self._held: set[str] = set()
@@ -136,6 +158,69 @@ class VirtualGamepad:
         self._device.close()
 
     def __enter__(self) -> "VirtualGamepad":
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        self.close()
+
+
+class GamepadPool:
+    """Up to `players` virtual gamepads, one handed to each connected phone.
+
+    A pad is created the first time its slot is claimed, and then kept until
+    the receiver stops. Creating them lazily means a game started before
+    anyone connects does not see three idle controllers; keeping them
+    afterwards means a game that has already decided which device is player 2
+    keeps that decision when the phone drops off Wi-Fi and comes back.
+    """
+
+    def __init__(self, players: int = DEFAULT_PLAYERS, factory=VirtualGamepad) -> None:
+        if not 1 <= players <= MAX_PLAYERS:
+            raise ValueError(f"players must be between 1 and {MAX_PLAYERS}")
+        self.players = players
+        self._factory = factory
+        self._pads: dict[int, VirtualGamepad] = {}
+        self._taken: set[int] = set()
+
+    def pad(self, player: int) -> VirtualGamepad:
+        """The pad for one slot, created on first use.
+
+        Raises GamepadUnavailable if the kernel refuses a new device.
+        """
+        if player not in self._pads:
+            self._pads[player] = self._factory(player)
+        return self._pads[player]
+
+    def claim(self) -> tuple[int, VirtualGamepad] | None:
+        """Take the lowest free slot, or None when every slot is in use.
+
+        Lowest free, not next unused: the player who drops out and comes
+        straight back gets their own pad again rather than a new one.
+        """
+        for player in range(1, self.players + 1):
+            if player not in self._taken:
+                pad = self.pad(player)  # before _taken: a failure claims nothing
+                self._taken.add(player)
+                return player, pad
+        return None
+
+    def release(self, player: int) -> None:
+        """Give a slot back, with nothing left pressed on its pad."""
+        self._taken.discard(player)
+        if player in self._pads:
+            self._pads[player].release_all()
+
+    @property
+    def in_use(self) -> int:
+        return len(self._taken)
+
+    def close(self) -> None:
+        for pad in self._pads.values():
+            pad.close()
+        self._pads.clear()
+        self._taken.clear()
+
+    def __enter__(self) -> "GamepadPool":
         return self
 
     def __exit__(self, *exc_info) -> None:

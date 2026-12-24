@@ -30,20 +30,26 @@ class ConnectionPill extends StatelessWidget {
     required this.status,
     required this.host,
     required this.onTap,
+    this.player,
     this.height = 34,
   });
 
   final ConnectionStatus status;
   final String host;
   final VoidCallback onTap;
+
+  /// Which pad the receiver gave this phone, when connected. Shown as a
+  /// badge, because in a two-player game the first thing you want to know
+  /// is which controller on the PC answers to your thumbs.
+  final int? player;
   final double height;
 
   @override
   Widget build(BuildContext context) {
     final lamp = statusLamp(status);
-    final text = status == ConnectionStatus.connected && host.isNotEmpty
-        ? host
-        : lamp.text;
+    final connected = status == ConnectionStatus.connected;
+    final text = connected && host.isNotEmpty ? host : lamp.text;
+    final seat = connected ? player : null;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -60,6 +66,10 @@ class ConnectionPill extends StatelessWidget {
           children: [
             _Lamp(colour: lamp.colour, size: height * 0.3),
             SizedBox(width: height * 0.3),
+            if (seat != null) ...[
+              _PlayerBadge(player: seat, height: height),
+              SizedBox(width: height * 0.22),
+            ],
             Text(
               text,
               key: const Key('status'),
@@ -73,6 +83,33 @@ class ConnectionPill extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "P2": which of the receiver's gamepads this phone is holding.
+class _PlayerBadge extends StatelessWidget {
+  const _PlayerBadge({required this.player, required this.height});
+
+  final int player;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('player'),
+      padding: EdgeInsets.symmetric(
+        horizontal: height * 0.2,
+        vertical: height * 0.06,
+      ),
+      decoration: BoxDecoration(
+        color: Retro.red,
+        borderRadius: BorderRadius.circular(height * 0.16),
+      ),
+      child: Text(
+        'P$player',
+        style: Retro.label(height * 0.3, color: Retro.cream),
       ),
     );
   }
@@ -111,6 +148,7 @@ class ConnectionPanel extends StatelessWidget {
     required this.error,
     required this.onConnect,
     required this.onClose,
+    this.onScan,
   });
 
   final TextEditingController host;
@@ -120,6 +158,10 @@ class ConnectionPanel extends StatelessWidget {
   final String? error;
   final VoidCallback onConnect;
   final VoidCallback onClose;
+
+  /// Fills the three fields from the receiver's QR code. Null where there is
+  /// no camera to do it with, and the button is then left out.
+  final VoidCallback? onScan;
 
   @override
   Widget build(BuildContext context) {
@@ -219,6 +261,16 @@ class ConnectionPanel extends StatelessWidget {
                           maxLines: 2,
                         ),
                       ),
+                      if (onScan != null) ...[
+                        const SizedBox(width: 10),
+                        _PanelButton(
+                          buttonKey: const Key('scan'),
+                          label: 'SCAN',
+                          icon: Icons.qr_code_scanner,
+                          tone: Retro.charcoal,
+                          onTap: editable ? onScan : null,
+                        ),
+                      ],
                       const SizedBox(width: 12),
                       _PanelButton(
                         buttonKey: const Key('connect'),
@@ -300,27 +352,55 @@ class _Field extends StatelessWidget {
 }
 
 class _PanelButton extends StatelessWidget {
-  const _PanelButton({required this.buttonKey, required this.label, this.onTap});
+  const _PanelButton({
+    required this.buttonKey,
+    required this.label,
+    this.onTap,
+    this.icon,
+    this.tone = Retro.red,
+  });
 
   final Key buttonKey;
   final String label;
   final VoidCallback? onTap;
+  final IconData? icon;
+
+  /// Face colour when the button is live. Scan is charcoal rather than red:
+  /// there is one red button on the panel, and it is the one that connects.
+  final Color tone;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
+    final icon = this.icon;
     return GestureDetector(
       key: buttonKey,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
         decoration: BoxDecoration(
-          color: enabled ? Retro.red : Retro.shellDark,
+          color: enabled ? tone : Retro.shellDark,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Retro.redDark, width: 1.5),
+          border: Border.all(
+            // A shade of the face colour, so the button keeps its moulded
+            // edge whichever tone it wears.
+            color: enabled
+                ? Color.lerp(tone, Colors.black, 0.28)!
+                : Retro.shellDeep,
+            width: 1.5,
+          ),
           boxShadow: enabled ? Retro.raised(4) : null,
         ),
-        child: Text(label, style: Retro.label(11, color: Retro.cream)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 15, color: Retro.cream),
+              const SizedBox(width: 7),
+            ],
+            Text(label, style: Retro.label(11, color: Retro.cream)),
+          ],
+        ),
       ),
     );
   }

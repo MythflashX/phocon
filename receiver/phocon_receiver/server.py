@@ -12,7 +12,13 @@ import sys
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
-from phocon_receiver.gamepad import GamepadUnavailable, VirtualGamepad
+from phocon_receiver.gamepad import (
+    DEFAULT_PLAYERS,
+    MAX_PLAYERS,
+    GamepadPool,
+    GamepadUnavailable,
+)
+from phocon_receiver.link import pairing_url, qr_lines
 from phocon_receiver.pairing import grouped, load_or_create
 from phocon_receiver.protocol import (
     MAX_MESSAGE_BYTES,
@@ -79,16 +85,14 @@ async def authenticate(connection: ServerConnection, code: str | None) -> None:
         raise Unauthorized("wrong pairing code")
 
 
-def make_handler(gamepad: VirtualGamepad, code: str | None):
-    """Build the per-connection handler, bound to one shared gamepad."""
-    active: ServerConnection | None = None  # the one phone allowed to play
+def make_handler(pool: GamepadPool, code: str | None):
+    """Build the per-connection handler, bound to one shared pool of pads."""
 
     async def handle_client(connection: ServerConnection) -> None:
-        nonlocal active
         peer = connection.remote_address
 
         # Pairing comes before everything else, so a stranger who cannot
-        # answer never occupies the single controller slot.
+        # answer never occupies a controller slot.
         try:
             async with asyncio.timeout(HELLO_TIMEOUT):
                 await authenticate(connection, code)
@@ -110,15 +114,28 @@ def make_handler(gamepad: VirtualGamepad, code: str | None):
             await connection.close(CLOSE_UNAUTHORIZED, "wrong pairing code")
             return
 
-        if active is not None:
-            log.warning("refused %s: a controller is already connected", peer)
-            await connection.close(CLOSE_BUSY, "another controller is connected")
-            return
-
-        active = connection
-        log.info("client connected: %s", peer)
+        # One free slot, or none left. Nothing is awaited between looking and
+        # taking, so two phones arriving together cannot be given the same pad.
         try:
-            await connection.send(welcome_message())
+            claimed = pool.claim()
+        except GamepadUnavailable as exc:
+            log.error("refused %s: %s", peer, exc)
+            await connection.send(error_message("the PC could not add a gamepad"))
+            await connection.close(CLOSE_BUSY, "no gamepad available")
+            return
+        if claimed is None:
+            log.warning(
+                "refused %s: all %d controller slots are in use", peer, pool.players
+            )
+            await connection.close(
+                CLOSE_BUSY, f"all {pool.players} controller slots are in use"
+            )
+            return
+        player, gamepad = claimed
+
+        log.info("player %d connected: %s (%s)", player, peer, gamepad.name)
+        try:
+            await connection.send(welcome_message(gamepad.name, player))
             async for raw in connection:
                 try:
                     message = parse_message(raw)
@@ -128,18 +145,19 @@ def make_handler(gamepad: VirtualGamepad, code: str | None):
                     continue
                 match message:
                     case ButtonMessage(name=name, pressed=pressed):
-                        log.debug("%s %s", name, "down" if pressed else "up")
+                        state = "down" if pressed else "up"
+                        log.debug("p%d %s %s", player, name, state)
                         gamepad.set_button(name, pressed)
                     case StickMessage(name=name, x=x, y=y):
-                        log.debug("stick %s %+.2f %+.2f", name, x, y)
+                        log.debug("p%d stick %s %+.2f %+.2f", player, name, x, y)
                         gamepad.set_stick(name, x, y)
         except ConnectionClosed:
             pass
         finally:
-            # Whatever happened, nothing may stay pressed once the phone is gone.
-            active = None
-            gamepad.release_all()
-            log.info("client disconnected: %s (all buttons released)", peer)
+            # Whatever happened, nothing may stay pressed once the phone is
+            # gone, and the slot goes back so the next phone can have it.
+            pool.release(player)
+            log.info("player %d disconnected: %s (all buttons released)", player, peer)
             # Round-trip time of the last keepalive ping: the network's share
             # of input latency is roughly half of it.
             if connection.latency:
@@ -178,9 +196,37 @@ def lan_addresses() -> list[tuple[str, str]]:
     ]
 
 
-async def run_server(
-    gamepad: VirtualGamepad, host: str, port: int, code: str | None
-) -> None:
+def reachable_addresses(host: str) -> list[str]:
+    """Addresses a phone could use, best first.
+
+    Listening on every interface means asking the machine which of them a
+    phone can actually reach; listening on one means that one.
+    """
+    if host not in ("0.0.0.0", ""):
+        return [host]
+    return [address for _, address in lan_addresses()]
+
+
+def show_invitation(address: str, port: int, code: str | None) -> None:
+    """Print how to connect: in words, and as a QR code for the app to scan.
+
+    The QR goes to stdout rather than through the logger: it is a picture,
+    and timestamping each of its nineteen rows would wreck it.
+    """
+    url = pairing_url(address, port, code)
+    log.info("phone can connect to %s port %d", address, port)
+    try:
+        lines = qr_lines(url)
+    except Exception as exc:  # a QR is a convenience, never a reason to fail
+        log.warning("cannot draw the pairing QR code: %s", exc)
+        return
+    print(f"\n  Scan this in the Phocon app  ({url})\n", flush=True)
+    for line in lines:
+        print("  " + line, flush=True)
+    print(flush=True)
+
+
+async def run_server(pool: GamepadPool, host: str, port: int, code: str | None) -> None:
     loop = asyncio.get_running_loop()
     stop = loop.create_future()
 
@@ -195,7 +241,7 @@ async def run_server(
     # max_size makes the library close the connection (code 1009) for any
     # message larger than our protocol allows, before we even parse it.
     async with serve(
-        make_handler(gamepad, code),
+        make_handler(pool, code),
         host,
         port,
         max_size=MAX_MESSAGE_BYTES,
@@ -204,11 +250,8 @@ async def run_server(
         close_timeout=CLOSE_TIMEOUT,
     ):
         log.info("listening on ws://%s:%d", host, port)
-        if host in ("0.0.0.0", ""):
-            for interface, address in lan_addresses():
-                log.info(
-                    "phone can connect to %s port %d (%s)", address, port, interface
-                )
+        for address in reachable_addresses(host):
+            show_invitation(address, port, code)
         await stop
         log.info("stopping")
     # Leaving `async with` closed every connection, so every handler's
@@ -227,6 +270,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--port", type=int, default=DEFAULT_PORT, help="TCP port (default: %(default)s)"
+    )
+    parser.add_argument(
+        "--players",
+        type=int,
+        default=DEFAULT_PLAYERS,
+        metavar="N",
+        help=(
+            f"how many phones may play at once, 1-{MAX_PLAYERS} "
+            "(default: %(default)s). Each gets its own gamepad."
+        ),
     )
     parser.add_argument(
         "-v", "--verbose", action="store_true", help="log every button press"
@@ -271,27 +324,39 @@ def main(argv: list[str] | None = None) -> None:
     # The websockets library logs every handshake at DEBUG; keep it quieter.
     logging.getLogger("websockets").setLevel(logging.INFO)
     try:
-        gamepad = VirtualGamepad()
+        pool = GamepadPool(args.players)
+    except ValueError as exc:
+        log.error("%s", exc)
+        sys.exit(1)
+    # Player 1's pad is built now rather than on demand, so a permissions
+    # problem is reported at startup instead of when the first phone connects.
+    try:
+        first = pool.pad(1)
     except GamepadUnavailable as exc:
         log.error("%s", exc)
         sys.exit(1)
-    log.info("created virtual gamepad at %s", gamepad.device_path)
+    log.info("created virtual gamepad at %s (%s)", first.device_path, first.name)
+    if pool.players > 1:
+        log.info(
+            "up to %d players; each phone that connects gets its own gamepad",
+            pool.players,
+        )
     try:
         code = pairing_code(args)
     except OSError as exc:
         log.error("cannot read or write the pairing code: %s", exc)
-        gamepad.close()
+        pool.close()
         sys.exit(1)
     if code is not None:
         log.info("pairing code: %s  (type it into the app once)", grouped(code))
     try:
-        asyncio.run(run_server(gamepad, args.host, args.port, code))
+        asyncio.run(run_server(pool, args.host, args.port, code))
     except OSError as exc:
         # Typically "address already in use": another receiver is running.
         log.error("cannot listen on %s:%d: %s", args.host, args.port, exc)
         sys.exit(1)
     finally:
-        gamepad.close()
+        pool.close()
     log.info("stopped")
 
 

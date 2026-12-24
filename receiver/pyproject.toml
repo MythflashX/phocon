@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "Linux receiver that turns Phocon phone input into a virtual gamepad"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["websockets>=17.2,<18", "evdev>=2.0,<3"]
+dependencies = ["websockets>=17.2,<18", "evdev>=2.0,<3", "segno>=1.6,<2"]
 
 [project.scripts]
 phocon-receiver = "phocon_receiver.server:main"

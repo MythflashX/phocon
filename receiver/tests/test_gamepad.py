@@ -18,6 +18,7 @@ from phocon_receiver.gamepad import (
     DEVICE_NAME,
     STICK_AXES,
     VirtualGamepad,
+    device_name,
     scale_axis,
 )
 
@@ -55,7 +56,7 @@ def read_abs_events(device: InputDevice, count: int, timeout: float = 2.0):
 def test_device_exposes_all_buttons():
     with VirtualGamepad() as pad:
         reader = InputDevice(pad.device_path)
-        assert reader.name == DEVICE_NAME
+        assert reader.name == device_name(1)
         assert sorted(reader.capabilities()[ecodes.EV_KEY]) == sorted(
             BUTTON_CODES.values()
         )
@@ -188,3 +189,24 @@ def test_an_axis_write_that_changes_nothing_produces_no_event():
         pad.release_all()
         assert read_abs_events(reader, 1, timeout=0.5) == []
         reader.close()
+
+
+# ----------------------------------------------------------- milestone 13
+
+
+def test_each_player_gets_a_separate_device_with_its_own_name():
+    """Two pads, two /dev/input nodes, two names a game can tell apart."""
+    with VirtualGamepad(1) as one, VirtualGamepad(2) as two:
+        first = InputDevice(one.device_path)
+        second = InputDevice(two.device_path)
+        assert one.device_path != two.device_path
+        assert (first.name, second.name) == (
+            f"{DEVICE_NAME} 1",
+            f"{DEVICE_NAME} 2",
+        )
+        # A press on one pad is not visible on the other.
+        one.set_button("a", True)
+        assert read_key_events(first, 1) == [(ecodes.BTN_A, 1)]
+        assert read_key_events(second, 1, timeout=0.3) == []
+        first.close()
+        second.close()

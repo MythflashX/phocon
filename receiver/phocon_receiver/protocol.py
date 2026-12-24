@@ -16,7 +16,7 @@ import json
 import math
 from dataclasses import dataclass
 
-from phocon_receiver.gamepad import BUTTON_CODES, DEVICE_NAME, STICK_AXES
+from phocon_receiver.gamepad import BUTTON_CODES, STICK_AXES
 
 # Version 2 (milestone 9) added the hello handshake, so a version 1 app
 # cannot talk to this receiver, and both sides say so rather than hanging.
@@ -135,10 +135,20 @@ def _axis(value: object, label: str) -> float:
     return float(value)
 
 
-def welcome_message() -> str:
-    """First message to every accepted phone: proves this is a Phocon receiver."""
+def welcome_message(device: str, player: int) -> str:
+    """First message to every accepted phone: proves this is a Phocon receiver.
+
+    `player` is which gamepad the phone was given, counting from 1. It is an
+    added field rather than a new protocol version: an older app ignores what
+    it does not know, and 2 still means the same handshake.
+    """
     return json.dumps(
-        {"type": "welcome", "protocol": PROTOCOL_VERSION, "device": DEVICE_NAME}
+        {
+            "type": "welcome",
+            "protocol": PROTOCOL_VERSION,
+            "device": device,
+            "player": player,
+        }
     )
 
 
