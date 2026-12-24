@@ -10,8 +10,9 @@ deliberately not protect against.
 
 - *A TCP port (8765) on every interface* by default. Anyone who can reach the
   PC on that port can connect, if no phone is already connected.
-- *Eight gamepad buttons.* That is the entire effect a connected client can
-  have. There is no message that types text, moves a mouse, runs a command or
+- *Eight gamepad buttons* in this edition, ten and two sticks after
+  @ch-start-select and @ch-sticks. That is the entire effect a connected
+  client can have. There is no message that types text, moves a mouse, runs a command or
   reads a file.
 
 == Defences in the code
@@ -43,6 +44,10 @@ deliberately not protect against.
 
 == What is deliberately not protected
 
+#note[This chapter describes v0.1.0, the version built in Parts I–IV.
+@ch-pairing adds a pairing code, which removes the first half of the warning
+below but not the second: the traffic is still unencrypted.]
+
 #warn[Phocon has *no authentication and no encryption*. Being on your local
 network does not make it safe: any device on the same network, such as a
 guest's phone or a compromised smart device, can connect when no phone is
@@ -62,8 +67,11 @@ Consequences and mitigations:
   one-controller rule. Before that, the first device to connect wins.
 
 The receiver logs no secrets because it has none: there are no tokens or
-passwords in this edition. Pairing with a one-time code is the most valuable
-security improvement (@ch-limits).
+passwords in this edition. Pairing with a code was the most valuable security
+improvement available, and @ch-pairing implements it: from v0.2.0 the receiver
+prints six digits that the phone must repeat before it can press anything, and
+the code is kept in `~/.config/phocon/pairing-code` with mode `0600`. The
+traffic itself is still unencrypted, so the rest of this chapter stands.
 
 == Checklist
 

@@ -163,6 +163,11 @@
 #include "chapters/42-debugging.typ"
 #include "chapters/43-limits.typ"
 
+#part[Extend the Controller]
+#include "chapters/60-start-select.typ"
+#include "chapters/61-analog-sticks.typ"
+#include "chapters/62-pairing.typ"
+
 #part[Reference]
 #include "chapters/50-glossary.typ"
 #include "chapters/51-references.typ"

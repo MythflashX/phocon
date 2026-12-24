@@ -2,15 +2,22 @@
 
 = Known Limitations and Future Improvements <ch-limits>
 
+#note[This chapter lists the limitations of v0.1.0, the version built in
+Parts I–IV. Part VI resolves the first three "next steps" below: Start and
+Select (@ch-start-select), analog sticks (@ch-sticks) and a pairing code
+(@ch-pairing). Everything else here still stands.]
+
 == Known limitations
 
 / Controls: D-pad and A/B/X/Y only. No analog sticks, triggers, shoulder
-  buttons, Start, Select or guide button.
+  buttons, Start, Select or guide button. (Sticks and the two menu keys
+  arrive in Part VI; triggers, shoulders and the guide button do not.)
 / Platforms: the receiver runs on Linux only. The app is tested on Android
   only; the iOS project exists but has never been built (that needs a Mac with
   Xcode). macOS as a host would need a different virtual-device mechanism.
 / One player: one phone at a time, one virtual gamepad.
-/ Security: no pairing, authentication or encryption (@ch-security).
+/ Security: no pairing, authentication or encryption (@ch-security). A
+  pairing code arrives in @ch-pairing; encryption does not.
 / Discovery: the PC's address is typed by hand; there is no automatic search.
 / Verification: physical phones, real Wi-Fi and real games were not tested by
   the author (@ch-acceptance).
@@ -26,17 +33,24 @@
 
 Each builds on the existing design without changing its foundations.
 
-+ *Pairing code.* The receiver prints a short random code at start-up; the app
-  sends it in a `hello` message before any button. That stops other devices on
-  the network from using an idle receiver. The code must not be logged after it
-  is printed, and the protocol version should become 2.
-+ *Start and Select.* The worked plan in @ch-structure; a one-hour change.
-+ *Analog sticks.* `EV_ABS` axes (`ABS_X`, `ABS_Y`) with a range and
-  resolution declared at creation, a joystick widget with a dead zone, and a
-  message such as `{"type": "axis", "name": "lx", "value": 0.42}` validated
-  to the range −1 to 1. Neutral (0) must be restored on disconnect, just like
-  buttons.
++ *Pairing code.* #emph[Done in @ch-pairing.] The receiver prints a short
+  random code at start-up; the app sends it in a `hello` message before any
+  button. The protocol version became 2, and the code turned out to be worth
+  saving rather than regenerating, because the app reconnects by itself.
++ *Start and Select.* #emph[Done in @ch-start-select.]
++ *Analog sticks.* #emph[Done in @ch-sticks], with one change of plan: both
+  axes travel in one message, `{"type": "stick", "name": "left", "x": -0.5,
+  "y": 0.25}`, so a diagonal cannot be split across two packets and seen as a
+  position the thumb was never in.
 + *Automatic discovery.* The receiver advertises itself with mDNS/DNS-SD, and
   the app lists receivers on the network instead of asking for an address.
 + *A systemd user service* so the receiver starts with your desktop session.
   The SIGTERM handling from @ch-reliability already makes it stop cleanly.
++ *Triggers and shoulder buttons.* `BTN_TL`/`BTN_TR` are two more entries in
+  `BUTTON_CODES`; analog triggers are `ABS_Z`/`ABS_RZ`, which the stick work
+  in @ch-sticks has already paved the way for (a trigger is half an axis:
+  0 to 32767).
++ *Encryption.* The one thing a pairing code does not give you. A self-signed
+  certificate and `wss://` would protect the code and the presses from anyone
+  capturing Wi-Fi traffic, at the cost of teaching the phone to trust that
+  certificate.
