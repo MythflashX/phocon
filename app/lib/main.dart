@@ -225,7 +225,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
                 -1,
                 ShoulderButtons(
                   side: 'l',
-                  size: cluster * 0.62,
+                  size: cluster * 0.78,
                   onChanged: _send,
                 ),
               ),
@@ -234,26 +234,26 @@ class _ControllerScreenState extends State<ControllerScreen> {
                 -1,
                 ShoulderButtons(
                   side: 'r',
-                  size: cluster * 0.62,
+                  size: cluster * 0.78,
                   onChanged: _send,
                 ),
               ),
               at(
                 -0.98,
-                -0.1,
+                0,
                 AnalogStick(
-                  size: cluster,
+                  size: cluster * 0.84,
                   label: 'L',
                   onChanged: (x, y) => _sendStick('left', x, y),
                 ),
               ),
-              at(0.98, -0.15, FaceButtons(size: cluster, onChanged: _send)),
-              at(-0.36, 1, DPad(size: cluster * 1.08, onChanged: _send)),
+              at(0.98, 0.12, FaceButtons(size: cluster, onChanged: _send)),
+              at(-0.36, 1, DPad(size: cluster * 0.92, onChanged: _send)),
               at(
                 0.38,
                 1,
                 AnalogStick(
-                  size: cluster,
+                  size: cluster * 0.84,
                   label: 'R',
                   onChanged: (x, y) => _sendStick('right', x, y),
                 ),
