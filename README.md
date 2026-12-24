@@ -8,7 +8,7 @@ Free and open source (MIT). No accounts, ads, cloud services or internet
 connection needed.
 
 **Controls in this release:** D-pad (8-way, with diagonals), A / B / X / Y,
-Start / Select, and two analog sticks.
+Start / Select, L1 / L2 / R1 / R2, and two analog sticks.
 
 ```
 Phone (Flutter app) ──WebSocket over Wi-Fi──▶ PC (Python receiver) ──uinput──▶ "Phocon Virtual Gamepad" ──▶ game
@@ -25,7 +25,7 @@ exact application by hand, milestone by milestone.
 |---|---|
 | Receiver creates the gamepad; Linux/udev class it as a joystick | `evtest`, `udevadm`, automated tests |
 | SDL 3.4 and SDL 2.32 auto-map all 10 buttons and both sticks with correct labels | `tools/sdl_gamepad_check.c`, `tools/sdl2_gamepad_check.py` |
-| Android app → receiver → gamepad: all ten buttons, both sticks, pairing | Android emulator (Android 17 image) |
+| Android app → receiver → gamepad: all fourteen buttons, both sticks, pairing | Android emulator (Android 17 image) |
 | A phone that does not know the pairing code is refused and cannot hold the controller slot | Automated tests against the real receiver process |
 | No stuck buttons: app killed, app frozen, app backgrounded, receiver stopped | Android emulator + automated tests |
 | Receiver path latency: median 0.32 ms, p95 0.41 ms | `receiver/scripts/measure_latency.py` |
@@ -126,8 +126,8 @@ gcc ../tools/sdl_gamepad_check.c -o /tmp/sdlcheck $(pkg-config --cflags --libs s
 ## Run the tests
 
 ```sh
-cd receiver && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest   # 119 tests
-cd app && fvm flutter test                                                         # 55 tests
+cd receiver && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest   # 129 tests
+cd app && fvm flutter test                                                         # 58 tests
 ```
 
 Receiver tests that need `/dev/uinput` are skipped (not passed) where it is
@@ -143,7 +143,8 @@ These need your hardware; the author could not run them.
    button: the receiver must release it within about 5 seconds.
 3. A real game or emulator (for example SuperTuxKart, RetroArch, or any Steam
    game with controller support): it must list *Phocon Virtual Gamepad*, and
-   A/B/X/Y, the D-pad and both sticks must match the on-screen prompts.
+   A/B/X/Y, the D-pad, the shoulders and both sticks must match the
+   on-screen prompts.
 4. Network latency: play for a minute, disconnect, and read the receiver's
    `last network round-trip` log line. Half of it is the network's share.
 
@@ -170,8 +171,10 @@ The book's debugging reference (Part V) covers more cases.
   run commands) and validates every message. Use `--host` to limit which
   interface it listens on, and do not run it on networks you do not trust.
 - Linux only on the PC side; Android only tested on the phone side.
-- D-pad, A/B/X/Y, Start/Select and two sticks: no triggers, no shoulder
-  buttons, no rumble, no motion sensors.
+- L2 and R2 are buttons, not analog triggers: a finger on glass cannot
+  report how far it has squeezed. SDL still presents them to games as
+  trigger axes, at 0 or full scale.
+- No rumble and no motion sensors.
 - One controller (one phone) at a time.
 - The phone's own touch-to-network delay and real-Wi-Fi latency are not yet
   measured.
