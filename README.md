@@ -104,9 +104,11 @@ devices but not for publishing to an app store.
 ## Use it
 
 1. Start the receiver on the PC.
-2. Open Phocon on the phone, enter the address and the six-digit pairing
-   code the receiver printed, tap **Connect**. The status turns green. The
-   code stays the same across restarts, so it is typed once.
+2. Open Phocon on the phone. On a first run it asks for the address and the
+   six-digit pairing code the receiver printed; type them and tap
+   **Connect**. The panel closes itself and the lamp at the top turns green.
+   The code stays the same across restarts, so it is typed once. To change
+   the address later, tap the lamp.
 3. Start your game. It sees a controller named **Phocon Virtual Gamepad**.
 
 The app remembers the address and the code. If Wi-Fi drops or the receiver restarts, it
@@ -125,7 +127,7 @@ gcc ../tools/sdl_gamepad_check.c -o /tmp/sdlcheck $(pkg-config --cflags --libs s
 
 ```sh
 cd receiver && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest   # 119 tests
-cd app && fvm flutter test                                                         # 53 tests
+cd app && fvm flutter test                                                         # 55 tests
 ```
 
 Receiver tests that need `/dev/uinput` are skipped (not passed) where it is
@@ -178,7 +180,7 @@ The book's debugging reference (Part V) covers more cases.
 
 ```
 receiver/   Python receiver: phocon_receiver/ (server, protocol, gamepad, pairing), tests/, scripts/, udev/
-app/        Flutter app: lib/ (main, connection, protocol, widgets/), test/
+app/        Flutter app: lib/ (main, connection, protocol, retro, widgets/), test/
 tools/      SDL 3 (C) and SDL 2 (Python) gamepad checkers
 book/       The Phocon Cookbook (Typst sources; build with book/build.py)
 ```

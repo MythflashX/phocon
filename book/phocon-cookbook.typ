@@ -167,6 +167,7 @@
 #include "chapters/60-start-select.typ"
 #include "chapters/61-analog-sticks.typ"
 #include "chapters/62-pairing.typ"
+#include "chapters/63-the-shell.typ"
 
 #part[Reference]
 #include "chapters/50-glossary.typ"
