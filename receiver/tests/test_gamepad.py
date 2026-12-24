@@ -11,7 +11,15 @@ import time
 import pytest
 from evdev import InputDevice, ecodes
 
-from phocon_receiver.gamepad import BUTTON_CODES, DEVICE_NAME, VirtualGamepad
+from phocon_receiver.gamepad import (
+    AXIS_MAX,
+    AXIS_MIN,
+    BUTTON_CODES,
+    DEVICE_NAME,
+    STICK_AXES,
+    VirtualGamepad,
+    scale_axis,
+)
 
 pytestmark = pytest.mark.skipif(
     not os.access("/dev/uinput", os.W_OK), reason="/dev/uinput is not writable"
@@ -27,6 +35,19 @@ def read_key_events(device: InputDevice, count: int, timeout: float = 2.0):
         if ready:
             events += [
                 (e.code, e.value) for e in device.read() if e.type == ecodes.EV_KEY
+            ]
+    return events
+
+
+def read_abs_events(device: InputDevice, count: int, timeout: float = 2.0):
+    """Collect `count` EV_ABS events as (code, value) pairs, or fail after `timeout`."""
+    events = []
+    deadline = time.monotonic() + timeout
+    while len(events) < count and time.monotonic() < deadline:
+        ready, _, _ = select.select([device.fd], [], [], 0.1)
+        if ready:
+            events += [
+                (e.code, e.value) for e in device.read() if e.type == ecodes.EV_ABS
             ]
     return events
 
@@ -78,4 +99,72 @@ def test_release_all_releases_only_held_buttons():
         assert sorted(events[2:]) == sorted(
             [(ecodes.BTN_Y, 0), (ecodes.BTN_DPAD_LEFT, 0)]
         )
+        reader.close()
+
+
+# ------------------------------------------------------------ milestone 8
+
+
+def test_scale_axis_covers_the_kernel_range():
+    assert scale_axis(0.0) == 0
+    assert scale_axis(1.0) == AXIS_MAX
+    assert scale_axis(-1.0) == -AXIS_MAX
+    # Out-of-range values cannot escape the signed 16-bit range, whatever
+    # the phone sends.
+    assert scale_axis(9.0) == AXIS_MAX
+    assert scale_axis(-9.0) == AXIS_MIN
+
+
+def test_device_exposes_both_sticks_with_the_expected_range():
+    with VirtualGamepad() as pad:
+        reader = InputDevice(pad.device_path)
+        axes = dict(reader.capabilities()[ecodes.EV_ABS])
+        expected = [code for pair in STICK_AXES.values() for code in pair]
+        assert sorted(axes) == sorted(expected)
+        for info in axes.values():
+            assert (info.min, info.max) == (AXIS_MIN, AXIS_MAX)
+            # No kernel-side smoothing or dead zone: the phone decides.
+            assert (info.fuzz, info.flat) == (0, 0)
+        reader.close()
+
+
+def test_a_stick_position_reaches_the_kernel_on_both_axes():
+    with VirtualGamepad() as pad:
+        reader = InputDevice(pad.device_path)
+        pad.set_stick("right", 1.0, -0.5)
+        assert read_abs_events(reader, 2) == [
+            (ecodes.ABS_RX, AXIS_MAX),
+            (ecodes.ABS_RY, scale_axis(-0.5)),
+        ]
+        reader.close()
+
+
+def test_release_all_centres_a_deflected_stick():
+    with VirtualGamepad() as pad:
+        reader = InputDevice(pad.device_path)
+        pad.set_stick("left", -1.0, 1.0)
+        pad.release_all()
+        events = read_abs_events(reader, 4)
+        assert events == [
+            (ecodes.ABS_X, -AXIS_MAX),
+            (ecodes.ABS_Y, AXIS_MAX),
+            (ecodes.ABS_X, 0),
+            (ecodes.ABS_Y, 0),
+        ]
+        reader.close()
+
+
+def test_an_axis_write_that_changes_nothing_produces_no_event():
+    """The kernel drops an EV_ABS write equal to the axis's current value.
+
+    Two things follow. A centred stick costs nothing even if the phone keeps
+    repeating "centre", and release_all has nothing to undo for a stick that
+    was never deflected.
+    """
+    with VirtualGamepad() as pad:
+        reader = InputDevice(pad.device_path)
+        pad.set_stick("left", 0.0, 0.0)  # the axes are already at 0
+        pad.set_button("a", True)
+        pad.release_all()
+        assert read_abs_events(reader, 1, timeout=0.5) == []
         reader.close()

@@ -14,7 +14,9 @@ from websockets.exceptions import ConnectionClosed
 from phocon_receiver.gamepad import GamepadUnavailable, VirtualGamepad
 from phocon_receiver.protocol import (
     MAX_MESSAGE_BYTES,
+    ButtonMessage,
     ProtocolError,
+    StickMessage,
     error_message,
     parse_message,
     welcome_message,
@@ -62,8 +64,13 @@ def make_handler(gamepad: VirtualGamepad):
                     log.warning("rejected message from %s: %s", peer, exc)
                     await connection.send(error_message(str(exc)))
                     continue
-                log.debug("%s %s", message.name, "down" if message.pressed else "up")
-                gamepad.set_button(message.name, message.pressed)
+                match message:
+                    case ButtonMessage(name=name, pressed=pressed):
+                        log.debug("%s %s", name, "down" if pressed else "up")
+                        gamepad.set_button(name, pressed)
+                    case StickMessage(name=name, x=x, y=y):
+                        log.debug("stick %s %+.2f %+.2f", name, x, y)
+                        gamepad.set_stick(name, x, y)
         except ConnectionClosed:
             pass
         finally:

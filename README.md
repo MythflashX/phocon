@@ -7,8 +7,8 @@ local Wi-Fi. The PC gets a genuine virtual gamepad (through the kernel's
 Free and open source (MIT). No accounts, ads, cloud services or internet
 connection needed.
 
-**Controls in this release:** D-pad (8-way, with diagonals), A / B / X / Y and
-Start / Select.
+**Controls in this release:** D-pad (8-way, with diagonals), A / B / X / Y,
+Start / Select, and two analog sticks.
 
 ```
 Phone (Flutter app) ──WebSocket over Wi-Fi──▶ PC (Python receiver) ──uinput──▶ "Phocon Virtual Gamepad" ──▶ game
@@ -24,7 +24,7 @@ exact application by hand, milestone by milestone.
 | Verified by the author | How |
 |---|---|
 | Receiver creates the gamepad; Linux/udev class it as a joystick | `evtest`, `udevadm`, automated tests |
-| SDL 3.4 and SDL 2.32 auto-map all 10 buttons with correct labels | `tools/sdl_gamepad_check.c`, `tools/sdl2_gamepad_check.py` |
+| SDL 3.4 and SDL 2.32 auto-map all 10 buttons and both sticks with correct labels | `tools/sdl_gamepad_check.c`, `tools/sdl2_gamepad_check.py` |
 | Android app → receiver → gamepad, press and release, all buttons | Android emulator (Pixel 5 image) |
 | No stuck buttons: app killed, app frozen, app backgrounded, receiver stopped | Android emulator + automated tests |
 | Receiver path latency: median 0.32 ms, p95 0.41 ms | `receiver/scripts/measure_latency.py` |
@@ -129,7 +129,7 @@ These need your hardware; the author could not run them.
    button: the receiver must release it within about 5 seconds.
 3. A real game or emulator (for example SuperTuxKart, RetroArch, or any Steam
    game with controller support): it must list *Phocon Virtual Gamepad*, and
-   A/B/X/Y and the D-pad must match the on-screen prompts.
+   A/B/X/Y, the D-pad and both sticks must match the on-screen prompts.
 4. Network latency: play for a minute, disconnect, and read the receiver's
    `last network round-trip` log line. Half of it is the network's share.
 
@@ -149,12 +149,13 @@ The book's debugging reference (Part V) covers more cases.
 ## Security and limitations
 
 - **No authentication or encryption.** Any device on the same network can
-  connect and press the ten buttons. The receiver only exposes a gamepad
+  connect, press the ten buttons and move the two sticks. The receiver only exposes a gamepad
   (it cannot type text or run commands) and validates every message, but do
   not run it on networks you do not trust, and use `--host` to limit which
   interface it listens on.
 - Linux only on the PC side; Android only tested on the phone side.
-- D-pad, A/B/X/Y and Start/Select only: no sticks, triggers or shoulder buttons.
+- D-pad, A/B/X/Y, Start/Select and two sticks: no triggers, no shoulder
+  buttons, no rumble, no motion sensors.
 - One controller (one phone) at a time.
 - The phone's own touch-to-network delay and real-Wi-Fi latency are not yet
   measured.

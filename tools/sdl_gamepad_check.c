@@ -1,5 +1,6 @@
 /* Prints what SDL3 (the library most Linux games use) sees: gamepads being
- * added or removed, the mapping SDL chose, and every button press.
+ * added or removed, the mapping SDL chose, every button press, and every
+ * stick movement.
  *
  * Build: gcc tools/sdl_gamepad_check.c -o sdl_gamepad_check \
  *            $(pkg-config --cflags --libs sdl3)
@@ -40,6 +41,13 @@ int main(void)
                 printf("%s %s\n",
                        SDL_GetGamepadStringForButton(ev.gbutton.button),
                        ev.gbutton.down ? "down" : "up");
+                break;
+            case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+                /* SDL reports -32768..32767, the same range the receiver
+                 * writes to the kernel. */
+                printf("axis %s %d\n",
+                       SDL_GetGamepadStringForAxis(ev.gaxis.axis),
+                       ev.gaxis.value);
                 break;
             }
         }

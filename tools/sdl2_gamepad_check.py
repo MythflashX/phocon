@@ -1,7 +1,7 @@
 """Show what SDL2 (used by most Steam/Proton and older Linux games) sees.
 
 Prints gamepads as SDL2's GameController API reports them, with the button
-mapping SDL chose, then every button press, for 30 seconds.
+mapping SDL chose, then every button press and stick movement, for 30 seconds.
 
 pygame-ce bundles its own SDL2, so this needs no compiler. Install it in a
 separate virtual environment; it is not a Phocon dependency:
@@ -22,6 +22,9 @@ from pygame._sdl2 import controller  # noqa: E402
 BUTTONS = {0: "a", 1: "b", 2: "x", 3: "y", 4: "back", 6: "start"}
 BUTTONS |= {11: "dpup", 12: "dpdown", 13: "dpleft", 14: "dpright"}
 
+# SDL_GameControllerAxis. 4 and 5 are the triggers, which Phocon does not have.
+AXES = {0: "leftx", 1: "lefty", 2: "rightx", 3: "righty"}
+
 
 def main() -> None:
     pygame.init()
@@ -38,6 +41,8 @@ def main() -> None:
             elif event.type in (pygame.CONTROLLERBUTTONDOWN, pygame.CONTROLLERBUTTONUP):
                 state = "down" if event.type == pygame.CONTROLLERBUTTONDOWN else "up"
                 print(BUTTONS.get(event.button, event.button), state)
+            elif event.type == pygame.CONTROLLERAXISMOTION:
+                print(f"axis {AXES.get(event.axis, event.axis)} {event.value}")
         time.sleep(0.01)
 
 

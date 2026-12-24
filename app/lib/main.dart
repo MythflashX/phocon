@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'connection.dart';
 import 'protocol.dart';
+import 'widgets/analog_stick.dart';
 import 'widgets/dpad.dart';
 import 'widgets/face_buttons.dart';
 import 'widgets/menu_buttons.dart';
@@ -98,6 +99,11 @@ class _ControllerScreenState extends State<ControllerScreen> {
     _connection.sendButton(name, pressed);
   }
 
+  // No haptics here: a stick reports many times a second while the thumb
+  // moves, and buzzing on each one would be unbearable.
+  void _sendStick(String name, double x, double y) =>
+      _connection.sendStick(name, x, y);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -116,21 +122,51 @@ class _ControllerScreenState extends State<ControllerScreen> {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, box) {
-                    // The two thumb clusters get the same square, sized to
-                    // the screen; 0.33 of the width leaves room for the
-                    // Start/Select capsules between them.
+                    // Four clusters now share the glass: D-pad and face
+                    // buttons on the upper corners, where the thumbs rest,
+                    // and the two sticks below them, closer to the middle so
+                    // the hands do not have to spread. Everything is
+                    // measured from the smaller of the two fits, so nothing
+                    // overflows on a short or narrow phone.
                     final size = math.min(
-                      box.maxHeight * 0.9,
-                      box.maxWidth * 0.33,
+                      box.maxHeight * 0.46,
+                      box.maxWidth * 0.26,
                     );
                     return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 32),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Stack(
                         children: [
-                          DPad(size: size, onChanged: _send),
-                          MenuButtons(size: size * 0.55, onChanged: _send),
-                          FaceButtons(size: size, onChanged: _send),
+                          Align(
+                            alignment: Alignment.topLeft,
+                            child: DPad(size: size, onChanged: _send),
+                          ),
+                          Align(
+                            alignment: Alignment.topRight,
+                            child: FaceButtons(size: size, onChanged: _send),
+                          ),
+                          Align(
+                            alignment: const Alignment(0, -0.9),
+                            child: MenuButtons(
+                              size: size * 0.75,
+                              onChanged: _send,
+                            ),
+                          ),
+                          Align(
+                            alignment: const Alignment(-0.45, 1),
+                            child: AnalogStick(
+                              size: size,
+                              label: 'L',
+                              onChanged: (x, y) => _sendStick('left', x, y),
+                            ),
+                          ),
+                          Align(
+                            alignment: const Alignment(0.45, 1),
+                            child: AnalogStick(
+                              size: size,
+                              label: 'R',
+                              onChanged: (x, y) => _sendStick('right', x, y),
+                            ),
+                          ),
                         ],
                       ),
                     );

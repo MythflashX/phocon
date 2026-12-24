@@ -19,8 +19,33 @@ const List<String> buttonNames = [
   'start', 'select',
 ];
 
+/// The two stick names the receiver accepts.
+const List<String> stickNames = ['left', 'right'];
+
 /// Encodes one press (pressed = true) or release (pressed = false) message.
 String buttonMessage(String name, bool pressed) {
   assert(buttonNames.contains(name), 'unknown button: $name');
   return jsonEncode({'type': 'button', 'name': name, 'pressed': pressed});
+}
+
+/// Encodes one stick position. [x] and [y] run from -1 to 1, positive being
+/// right and down, and are rounded to two decimals: finer than a thumb can
+/// aim, and short enough to keep the message small.
+String stickMessage(String name, double x, double y) {
+  assert(stickNames.contains(name), 'unknown stick: $name');
+  return jsonEncode({
+    'type': 'stick',
+    'name': name,
+    'x': _round(x),
+    'y': _round(y),
+  });
+}
+
+/// Rounds to two decimals and clamps into the range the receiver accepts.
+num _round(double value) {
+  final clamped = value.clamp(-1.0, 1.0);
+  final rounded = (clamped * 100).round() / 100;
+  // 1.0 encodes as "1.0"; whole numbers are sent as integers, which JSON
+  // treats as the same value and which keeps the message shorter.
+  return rounded == rounded.roundToDouble() ? rounded.toInt() : rounded;
 }

@@ -18,7 +18,7 @@ import pytest
 from evdev import InputDevice, ecodes, list_devices
 from websockets.asyncio.client import connect
 
-from phocon_receiver.gamepad import DEVICE_NAME
+from phocon_receiver.gamepad import DEVICE_NAME, scale_axis
 
 pytestmark = pytest.mark.skipif(
     not os.access("/dev/uinput", os.W_OK), reason="/dev/uinput is not writable"
@@ -59,22 +59,23 @@ def open_gamepad() -> InputDevice:
     raise RuntimeError("Phocon gamepad not found")
 
 
-class KeyRecorder(threading.Thread):
-    """Records EV_KEY events until the device disappears.
+class EventRecorder(threading.Thread):
+    """Records events of one type (buttons or axes) until the device disappears.
 
     Reading must happen while the device exists: once it is destroyed, the
     kernel answers ENODEV even if unread events were still queued.
     """
 
-    def __init__(self, device: InputDevice):
+    def __init__(self, device: InputDevice, event_type: int = ecodes.EV_KEY):
         super().__init__(daemon=True)
         self.device = device
+        self.event_type = event_type
         self.events: list[tuple[int, int]] = []
 
     def run(self) -> None:
         try:
             for event in self.device.read_loop():
-                if event.type == ecodes.EV_KEY:
+                if event.type == self.event_type:
                     self.events.append((event.code, event.value))
         except OSError:  # ENODEV: the receiver exited and removed the device
             pass
@@ -84,7 +85,7 @@ def test_sigterm_releases_held_buttons_and_exits_cleanly():
     port = free_port()
     receiver = start_receiver(port)
     try:
-        recorder = KeyRecorder(open_gamepad())
+        recorder = EventRecorder(open_gamepad())
         recorder.start()
 
         async def hold_a():
@@ -114,7 +115,7 @@ def test_menu_keys_travel_from_websocket_to_kernel():
     port = free_port()
     receiver = start_receiver(port)
     try:
-        recorder = KeyRecorder(open_gamepad())
+        recorder = EventRecorder(open_gamepad())
         recorder.start()
 
         async def press_menu_keys():
@@ -135,6 +136,40 @@ def test_menu_keys_travel_from_websocket_to_kernel():
             (ecodes.BTN_START, 0),
             (ecodes.BTN_SELECT, 1),
             (ecodes.BTN_SELECT, 0),
+        ]
+    finally:
+        receiver.kill()
+
+
+def test_a_stick_is_centred_when_the_phone_disconnects():
+    """Milestone 8, end to end: a deflected stick must not survive the phone.
+
+    A stuck stick is worse than a stuck button: the character would keep
+    walking with nothing on screen to explain it.
+    """
+    port = free_port()
+    receiver = start_receiver(port)
+    try:
+        recorder = EventRecorder(open_gamepad(), ecodes.EV_ABS)
+        recorder.start()
+
+        async def push_and_vanish():
+            async with connect(f"ws://127.0.0.1:{port}") as client:
+                assert json.loads(await client.recv())["type"] == "welcome"
+                await client.send(
+                    json.dumps(
+                        {"type": "stick", "name": "left", "x": -1.0, "y": 0.5}
+                    )
+                )
+                await asyncio.sleep(0.2)
+            await asyncio.sleep(0.3)  # the close reaches the receiver
+
+        asyncio.run(push_and_vanish())
+        assert recorder.events == [
+            (ecodes.ABS_X, -scale_axis(1.0)),
+            (ecodes.ABS_Y, scale_axis(0.5)),
+            (ecodes.ABS_X, 0),
+            (ecodes.ABS_Y, 0),
         ]
     finally:
         receiver.kill()

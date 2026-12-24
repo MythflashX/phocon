@@ -82,6 +82,13 @@ class PhoconConnection extends ChangeNotifier {
     socket.add(buttonMessage(name, pressed));
   }
 
+  /// Sends a stick position. Silently ignored while not connected.
+  void sendStick(String name, double x, double y) {
+    final socket = _socket;
+    if (_status != ConnectionStatus.connected || socket == null) return;
+    socket.add(stickMessage(name, x, y));
+  }
+
   /// Disconnects at the user's request and stops any reconnection.
   Future<void> disconnect() async {
     _wanted = false;

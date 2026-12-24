@@ -201,4 +201,23 @@ void main() {
       expect(connection.error, contains('Port must be'));
     });
   });
+
+  test('stick positions reach the receiver, and only while connected',
+      () async {
+    final receiver = FakeReceiver();
+    await receiver.start();
+    final connection = fastConnection();
+    addTearDown(receiver.stop);
+    addTearDown(connection.dispose);
+
+    connection.sendStick('left', 1, 0); // before connecting: dropped
+    await connection.connect('127.0.0.1', receiver.port);
+    await until(() => connection.status == ConnectionStatus.connected);
+    connection.sendStick('left', -0.5, 0.25);
+    await until(() => receiver.received.isNotEmpty);
+
+    expect(receiver.received, [
+      {'type': 'stick', 'name': 'left', 'x': -0.5, 'y': 0.25},
+    ]);
+  });
 }
