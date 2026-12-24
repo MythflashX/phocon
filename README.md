@@ -151,7 +151,7 @@ These need your hardware; the author could not run them.
 |---|---|
 | `cannot create virtual gamepad: … Permission denied` | Install the udev rule (above), then log out and in. |
 | `cannot listen on 0.0.0.0:8765: … address already in use` | Another receiver is running: `ss -ltnp \| grep 8765`. |
-| App: *No answer from …* | Firewall or different network. Allow TCP 8765 (`sudo ufw allow 8765/tcp`); guest Wi-Fi often isolates devices; turn off VPN on the phone. |
+| App: *No answer from …* | Firewall or different network. Allow TCP 8765 — `sudo ufw allow 8765/tcp`, or on firewalld (Fedora, and Arch with firewalld running) `sudo firewall-cmd --add-port=8765/tcp` and `--permanent --add-port=8765/tcp` to keep it. A phone that pings the PC but cannot open the port is being blocked by the firewall: firewalld's default `public` zone rejects it with "no route to host". Guest Wi-Fi often isolates devices; turn off VPN on the phone. |
 | App: *Cannot reach … (Connection refused)* | Receiver not running, or wrong port. |
 | App: *Another controller is already connected* | Disconnect the other phone (only one at a time). |
 | Game ignores the controller | Start the receiver **before** the game; some games only scan at start-up. |

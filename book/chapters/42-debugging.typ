@@ -31,7 +31,7 @@ at the first check that fails.
   [Port must be between 1 and 65535.], [Fix the port; the receiver's default is 8765.],
   [Cannot reach A:P (Connection refused).], [The PC answered, but nothing listens on that port: receiver not running, or wrong port.],
   [Cannot reach A:P (No route to host / Network is unreachable).], [Wrong address, or the phone is not on the PC's network.],
-  [No answer from A:P. Is the receiver running?], [Packets are dropped: firewall or Wi-Fi client isolation.],
+  [No answer from A:P. Is the receiver running?], [Packets are dropped: firewall or Wi-Fi client isolation. A phone that answers `ping` but cannot open the port is being refused by the PC's firewall; with firewalld, `sudo firewall-cmd --add-port=8765/tcp` opens it for this session.],
   [A:P did not identify as a Phocon receiver.], [Something other than the receiver listens there, or the receiver is too old (no welcome).],
   [Receiver speaks protocol N, this app speaks M.], [Update the app or the receiver so both are the same release.],
   [Another controller is already connected to this PC.], [Disconnect the other phone or client; the slot frees within 5 s of it disappearing.],
