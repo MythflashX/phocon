@@ -6,7 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'connection.dart';
 import 'protocol.dart';
+import 'retro.dart';
 import 'widgets/analog_stick.dart';
+import 'widgets/connection_panel.dart';
 import 'widgets/dpad.dart';
 import 'widgets/face_buttons.dart';
 import 'widgets/menu_buttons.dart';
@@ -31,9 +33,9 @@ class PhoconApp extends StatelessWidget {
       title: 'Phocon',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        brightness: Brightness.dark,
-        colorSchemeSeed: const Color(0xFF2E7D6F),
-        scaffoldBackgroundColor: const Color(0xFF15191E),
+        brightness: Brightness.light,
+        colorSchemeSeed: Retro.red,
+        scaffoldBackgroundColor: Retro.shell,
       ),
       home: const ControllerScreen(),
     );
@@ -54,6 +56,12 @@ class _ControllerScreenState extends State<ControllerScreen> {
   final _code = TextEditingController();
   late final AppLifecycleListener _lifecycle;
 
+  /// The connection panel is a guest, not a fixture: it shows itself when
+  /// there is nothing to connect to and when something goes wrong, and gets
+  /// out of the way as soon as the phone is connected.
+  bool _panelOpen = false;
+  ConnectionStatus _lastStatus = ConnectionStatus.disconnected;
+
   @override
   void initState() {
     super.initState();
@@ -62,12 +70,30 @@ class _ControllerScreenState extends State<ControllerScreen> {
       onHide: _connection.suspend,
       onShow: _connection.resume,
     );
+    _connection.addListener(_followConnection);
     _loadLastAddress();
+  }
+
+  /// Opens the panel when the player needs it, closes it when they do not.
+  void _followConnection() {
+    final status = _connection.status;
+    final failed =
+        status == ConnectionStatus.disconnected && _connection.error != null;
+    final justConnected =
+        status == ConnectionStatus.connected &&
+        _lastStatus != ConnectionStatus.connected;
+    _lastStatus = status;
+    if (failed && !_panelOpen) {
+      setState(() => _panelOpen = true);
+    } else if (justConnected && _panelOpen) {
+      setState(() => _panelOpen = false);
+    }
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    _connection.removeListener(_followConnection);
     _connection.dispose();
     _host.dispose();
     _port.dispose();
@@ -82,6 +108,8 @@ class _ControllerScreenState extends State<ControllerScreen> {
     // The code is remembered too: the receiver keeps the same one across
     // restarts, so it is typed once and not again.
     _code.text = prefs.getString('code') ?? '';
+    // Nothing saved yet: this is a first run, so ask for the address.
+    if (mounted && _host.text.isEmpty) setState(() => _panelOpen = true);
   }
 
   Future<void> _toggleConnection() async {
@@ -114,195 +142,120 @@ class _ControllerScreenState extends State<ControllerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _connection,
-          builder: (context, _) => Column(
-            children: [
-              _ConnectionBar(
+      body: ListenableBuilder(
+        listenable: _connection,
+        builder: (context, _) => Stack(
+          children: [
+            // The shell is moulded, not printed: lighter down the middle,
+            // where a real one catches the light. It runs edge to edge, under
+            // the camera cut-out as well, so the phone looks like one piece
+            // of plastic.
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment(0, -0.2),
+                    radius: 1.1,
+                    colors: [Retro.shellLight, Retro.shell, Retro.shellDark],
+                    stops: [0, 0.55, 1.4],
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Stack(
+                children: [
+                  Positioned.fill(child: _controls()),
+                  // The pill floats over the shell, above the menu buttons.
+                  Align(
+                    alignment: const Alignment(0, -0.97),
+                    child: ConnectionPill(
+                      key: const Key('connection-pill'),
+                      status: _connection.status,
+                      host: _host.text,
+                      onTap: () => setState(() => _panelOpen = true),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Outside the safe area on purpose: the panel dims the whole
+            // screen, cut-out band included.
+            if (_panelOpen)
+              ConnectionPanel(
                 host: _host,
                 port: _port,
                 code: _code,
                 status: _connection.status,
                 error: _connection.error,
-                onPressed: _toggleConnection,
+                onConnect: _toggleConnection,
+                onClose: () => setState(() => _panelOpen = false),
               ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    // Four clusters now share the glass: D-pad and face
-                    // buttons on the upper corners, where the thumbs rest,
-                    // and the two sticks below them, closer to the middle so
-                    // the hands do not have to spread. Everything is
-                    // measured from the smaller of the two fits, so nothing
-                    // overflows on a short or narrow phone.
-                    final size = math.min(
-                      box.maxHeight * 0.46,
-                      box.maxWidth * 0.26,
-                    );
-                    return Padding(
-                      // A little room under the sticks: flush with the
-                      // bottom edge they are harder to reach and look cut off.
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
-                      child: Stack(
-                        children: [
-                          Align(
-                            alignment: Alignment.topLeft,
-                            child: DPad(size: size, onChanged: _send),
-                          ),
-                          Align(
-                            alignment: Alignment.topRight,
-                            child: FaceButtons(size: size, onChanged: _send),
-                          ),
-                          Align(
-                            alignment: const Alignment(0, -0.9),
-                            child: MenuButtons(
-                              size: size * 0.75,
-                              onChanged: _send,
-                            ),
-                          ),
-                          Align(
-                            alignment: const Alignment(-0.45, 1),
-                            child: AnalogStick(
-                              size: size,
-                              label: 'L',
-                              onChanged: (x, y) => _sendStick('left', x, y),
-                            ),
-                          ),
-                          Align(
-                            alignment: const Alignment(0.45, 1),
-                            child: AnalogStick(
-                              size: size,
-                              label: 'R',
-                              onChanged: (x, y) => _sendStick('right', x, y),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     );
   }
-}
 
-class _ConnectionBar extends StatelessWidget {
-  const _ConnectionBar({
-    required this.host,
-    required this.port,
-    required this.code,
-    required this.status,
-    required this.error,
-    required this.onPressed,
-  });
+  /// The controller itself: four clusters, staggered the way a real pad puts
+  /// them, so the thumbs reach the sticks without covering the D-pad or the
+  /// face buttons.
+  ///
+  /// Left stick high on the left, D-pad low and inboard of it; face buttons
+  /// high on the right, right stick low and inboard. Everything is measured
+  /// from one unit so the whole pad scales with the screen instead of
+  /// drifting apart on a tablet.
+  Widget _controls() {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final cluster = math.min(box.maxHeight * 0.46, box.maxWidth * 0.21);
 
-  final TextEditingController host;
-  final TextEditingController port;
-  final TextEditingController code;
-  final ConnectionStatus status;
-  final String? error;
-  final VoidCallback onPressed;
+        Widget at(double x, double y, Widget child) =>
+            Align(alignment: Alignment(x, y), child: child);
 
-  @override
-  Widget build(BuildContext context) {
-    final editable = status == ConnectionStatus.disconnected;
-    final (label, color) = switch (status) {
-      ConnectionStatus.disconnected => ('Disconnected', Colors.redAccent),
-      ConnectionStatus.connecting => ('Connecting…', Colors.amber),
-      ConnectionStatus.connected => ('Connected', Colors.greenAccent),
-      ConnectionStatus.reconnecting => ('Reconnecting…', Colors.amber),
-    };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Column(
-        children: [
-          Row(
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
+          child: Stack(
             children: [
-              Icon(Icons.circle, size: 12, color: color),
-              const SizedBox(width: 6),
-              SizedBox(
-                width: 100,
-                child: Text(
-                  label,
-                  key: const Key('status'),
-                  overflow: TextOverflow.ellipsis,
+              at(
+                -0.98,
+                -0.86,
+                AnalogStick(
+                  size: cluster,
+                  label: 'L',
+                  onChanged: (x, y) => _sendStick('left', x, y),
                 ),
               ),
-              // The address field takes whatever is left, so the bar fits a
-              // small phone as well as a tablet.
-              Expanded(
-                child: TextField(
-                  key: const Key('host'),
-                  controller: host,
-                  enabled: editable,
-                  keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
-                    labelText: 'PC address',
-                    hintText: '192.168.1.42',
-                    isDense: true,
+              at(0.98, -0.9, FaceButtons(size: cluster, onChanged: _send)),
+              at(-0.36, 1, DPad(size: cluster * 1.08, onChanged: _send)),
+              at(
+                0.38,
+                1,
+                AnalogStick(
+                  size: cluster,
+                  label: 'R',
+                  onChanged: (x, y) => _sendStick('right', x, y),
+                ),
+              ),
+              at(0, -0.3, MenuButtons(size: cluster * 1.05, onChanged: _send)),
+              // The name, printed on the shell the way a pad carries its
+              // maker's: it also keeps the middle of the screen from
+              // looking unfinished.
+              at(
+                0,
+                0.08,
+                Text(
+                  'PHOCON',
+                  style: Retro.label(
+                    cluster * 0.1,
+                    color: Retro.inkFaint.withValues(alpha: 0.55),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 64,
-                child: TextField(
-                  key: const Key('port'),
-                  controller: port,
-                  enabled: editable,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Port',
-                    isDense: true,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 84,
-                child: TextField(
-                  key: const Key('code'),
-                  controller: code,
-                  enabled: editable,
-                  keyboardType: TextInputType.number,
-                  maxLength: 6,
-                  decoration: const InputDecoration(
-                    labelText: 'Code',
-                    hintText: '123456',
-                    isDense: true,
-                    counterText: '', // no "0/6" under a controller button
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              FilledButton(
-                key: const Key('connect'),
-                onPressed: status == ConnectionStatus.connecting
-                    ? null
-                    : onPressed,
-                child: Text(editable ? 'Connect' : 'Disconnect'),
               ),
             ],
           ),
-          // Always the same height, so messages never shift the controls
-          // under the player's thumbs.
-          Container(
-            height: 24,
-            alignment: Alignment.bottomLeft,
-            child: Text(
-              error ?? '',
-              key: const Key('error'),
-              style: const TextStyle(color: Colors.redAccent),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

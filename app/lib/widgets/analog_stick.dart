@@ -11,6 +11,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../retro.dart';
+
 /// Called with the stick position: x and y from -1 to 1, positive is right
 /// and down (the screen's own convention, and the kernel's for ABS axes).
 typedef StickChanged = void Function(double x, double y);
@@ -165,43 +167,68 @@ class _StickPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final centre = size.center(Offset.zero);
     final radius = size.shortestSide / 2;
-    final knobRadius = radius * 0.42;
+    final knobRadius = radius * 0.56;
 
-    canvas.drawCircle(centre, radius, Paint()..color = const Color(0xFF232A32));
+    // A well moulded into the shell: dark inside, with a lit lower lip.
+    canvas.drawCircle(
+      centre.translate(0, radius * 0.04),
+      radius,
+      Paint()..color = Retro.shellLight,
+    );
+    canvas.drawCircle(centre, radius, Paint()..color = Retro.shellDark);
     canvas.drawCircle(
       centre,
-      radius,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = const Color(0x33FFFFFF),
+      radius * 0.93,
+      Paint()..color = Retro.charcoalDeep.withValues(alpha: 0.85),
     );
-    // The knob travels up to the rim, so its own radius stays inside.
-    final knob = centre + position * (radius - knobRadius);
+
+    // The knob travels up to the lip of the well, so its own radius stays in.
+    final knob = centre + position * (radius * 0.93 - knobRadius);
+    canvas.drawCircle(
+      knob.translate(0, knobRadius * 0.12),
+      knobRadius,
+      Paint()..color = Colors.black.withValues(alpha: 0.45),
+    );
     canvas.drawCircle(
       knob,
       knobRadius,
       Paint()
-        ..color = position == Offset.zero
-            ? const Color(0xFF3B444F)
-            : const Color(0xFF4FB3A1),
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Retro.charcoalLight,
+            Retro.charcoal,
+            Retro.charcoalDeep,
+          ],
+        ).createShader(
+          Rect.fromCircle(center: knob, radius: knobRadius),
+        ),
+    );
+    // The red collar: the one bright detail on an otherwise grey pad.
+    canvas.drawCircle(
+      knob,
+      knobRadius * 0.93,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = knobRadius * 0.11
+        ..color = position == Offset.zero ? Retro.redDark : Retro.red,
     );
 
     // Last, so it stays readable: at rest the knob sits over the middle of
-    // the pad and would otherwise hide the letter completely.
+    // the well and would otherwise hide the letter completely.
     if (label != null) {
       final text = TextPainter(
         text: TextSpan(
           text: label,
-          style: TextStyle(
-            color: const Color(0x66FFFFFF),
-            fontSize: radius * 0.45,
-            fontWeight: FontWeight.bold,
+          style: Retro.label(
+            radius * 0.34,
+            color: Retro.cream.withValues(alpha: 0.5),
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      text.paint(canvas, centre - text.size.center(Offset.zero));
+      text.paint(canvas, knob - text.size.center(Offset.zero));
     }
   }
 

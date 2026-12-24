@@ -1,7 +1,12 @@
 // A, B, X and Y in the Xbox diamond: Y top, X left, B right, A bottom.
+//
+// The colours are the pad's, not the console's: A and B — the two keys a
+// third-generation machine had — are red, and X and Y are ivory, so the pair
+// a game asks for most is the pair the thumb finds without looking.
 
 import 'package:flutter/material.dart';
 
+import '../retro.dart';
 import 'game_button.dart';
 
 class FaceButtons extends StatelessWidget {
@@ -21,6 +26,7 @@ class FaceButtons extends StatelessWidget {
         label: name.toUpperCase(),
         size: b,
         color: color,
+        labelColor: color == Retro.red ? Retro.cream : Retro.ink,
         onChanged: (pressed) => onChanged(name, pressed),
       ),
     );
@@ -29,10 +35,10 @@ class FaceButtons extends StatelessWidget {
       dimension: size,
       child: Stack(
         children: [
-          button('y', const Color(0xFFC9A227), Alignment.topCenter),
-          button('x', const Color(0xFF2F6FD6), Alignment.centerLeft),
-          button('b', const Color(0xFFC8433A), Alignment.centerRight),
-          button('a', const Color(0xFF3B9A4A), Alignment.bottomCenter),
+          button('y', Retro.shellLight, Alignment.topCenter),
+          button('x', Retro.shellLight, Alignment.centerLeft),
+          button('b', Retro.red, Alignment.centerRight),
+          button('a', Retro.red, Alignment.bottomCenter),
         ],
       ),
     );

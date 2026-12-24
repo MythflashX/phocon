@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../retro.dart';
+
 /// Called once per change: ('up', true) when up is pressed, ('up', false) when released.
 typedef DirectionChanged = void Function(String direction, bool pressed);
 
@@ -103,25 +105,49 @@ class _DPadPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.shortestSide;
     final arm = s / 3; // width of each arm of the cross
-    final idle = Paint()..color = const Color(0xFF2B323B);
-    final lit = Paint()..color = const Color(0xFF4FB3A1);
-    final arrow = Paint()..color = Colors.white70;
+    final radius = Radius.circular(arm * 0.22);
 
     final arms = {
-      'up': Rect.fromLTWH(arm, 0, arm, arm),
-      'down': Rect.fromLTWH(arm, 2 * arm, arm, arm),
-      'left': Rect.fromLTWH(0, arm, arm, arm),
-      'right': Rect.fromLTWH(2 * arm, arm, arm, arm),
+      'up': Rect.fromLTWH(arm, 0, arm, arm * 1.02),
+      'down': Rect.fromLTWH(arm, 2 * arm - arm * 0.02, arm, arm * 1.02),
+      'left': Rect.fromLTWH(0, arm, arm * 1.02, arm),
+      'right': Rect.fromLTWH(2 * arm - arm * 0.02, arm, arm * 1.02, arm),
     };
-    canvas.drawRect(Rect.fromLTWH(arm, arm, arm, arm), idle);
-    for (final MapEntry(key: name, value: rect) in arms.entries) {
-      final paint = pressed.contains(name) ? lit : idle;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, Radius.circular(arm / 6)),
-        paint,
-      );
-      _drawArrow(canvas, rect, name, arrow);
+
+    // The cross is one moulded piece: draw its silhouette once, with a soft
+    // shadow under it, then light each pressed arm on top.
+    final silhouette = Path();
+    for (final rect in arms.values) {
+      silhouette.addRRect(RRect.fromRectAndRadius(rect, radius));
     }
+    // Slightly oversized: it has to swallow the rounded inner corners of the
+    // four arms, or the shadow behind shows through as hairline seams.
+    silhouette.addRect(Rect.fromLTWH(arm, arm, arm, arm).inflate(arm * 0.08));
+    canvas.drawPath(
+      silhouette.shift(Offset(0, s * 0.018)),
+      Paint()
+        ..color = Retro.shellDeep.withValues(alpha: 0.55)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawPath(silhouette, Paint()..color = Retro.charcoal);
+
+    for (final MapEntry(key: name, value: rect) in arms.entries) {
+      if (pressed.contains(name)) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, radius),
+          Paint()..color = Retro.charcoalLight,
+        );
+      }
+      _drawArrow(canvas, rect, name, Paint()..color = Retro.cream);
+    }
+
+    // The dished centre of the rocker.
+    final centre = Offset(s / 2, s / 2);
+    canvas.drawCircle(
+      centre,
+      arm * 0.3,
+      Paint()..color = Retro.charcoalDeep.withValues(alpha: 0.55),
+    );
   }
 
   void _drawArrow(Canvas canvas, Rect rect, String name, Paint paint) {
