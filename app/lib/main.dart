@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'connection.dart';
 import 'layout.dart';
+import 'profiles.dart';
 import 'protocol.dart';
 import 'retro.dart';
 import 'widgets/analog_stick.dart';
@@ -14,6 +15,7 @@ import 'widgets/dpad.dart';
 import 'widgets/face_buttons.dart';
 import 'widgets/layout_editor.dart';
 import 'widgets/menu_buttons.dart';
+import 'widgets/profile_menu.dart';
 import 'widgets/scan_screen.dart';
 import 'widgets/shoulder_buttons.dart';
 
@@ -106,21 +108,71 @@ class _ControllerScreenState extends State<ControllerScreen> {
     super.dispose();
   }
 
-  /// Where the controls sit. Loaded once at startup; saved whenever a
-  /// gesture ends, so a layout survives the app being killed mid-fiddle.
-  PadLayout _layout = PadLayout.defaults;
+  /// Every saved arrangement, and which one is in use. Loaded once at
+  /// startup; saved whenever a gesture ends, so a layout survives the app
+  /// being killed mid-fiddle.
+  LayoutProfiles _profiles = LayoutProfiles.initial;
   bool _editing = false;
+
+  PadLayout get _layout => _profiles.layout;
 
   Future<void> _loadLayout() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = PadLayout.decode(prefs.getString('layout'));
-    if (mounted) setState(() => _layout = saved);
+    final saved = LayoutProfiles.decode(
+      prefs.getString('profiles'),
+      // Milestone 14 kept one layout under its own key. Read it once so
+      // an arrangement made then is not lost by updating the app.
+      legacy: prefs.getString('layout'),
+    );
+    if (mounted) setState(() => _profiles = saved);
   }
 
-  Future<void> _saveLayout(PadLayout layout) async {
-    setState(() => _layout = layout);
+  Future<void> _saveProfiles(LayoutProfiles profiles) async {
+    setState(() => _profiles = profiles);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('layout', layout.encode());
+    await prefs.setString('profiles', profiles.encode());
+  }
+
+  Future<void> _saveLayout(PadLayout layout) =>
+      _saveProfiles(_profiles.replacing(layout));
+
+  /// Makes a new layout, starting from the one on screen: tweaking the
+  /// arrangement you have beats rebuilding it from the defaults.
+  Future<void> _newProfile() async {
+    final name = await askForLayoutName(
+      context,
+      title: 'NEW LAYOUT',
+      taken: _profiles.names,
+    );
+    if (name == null) return;
+    await _saveProfiles(_profiles.added(name, _layout));
+    // Straight into the editor with the panel out of the way: a layout is
+    // made in order to rearrange it.
+    if (mounted) {
+      setState(() {
+        _panelOpen = false;
+        _editing = true;
+      });
+    }
+  }
+
+  Future<void> _renameProfile() async {
+    final name = await askForLayoutName(
+      context,
+      title: 'RENAME LAYOUT',
+      taken: _profiles.names,
+      initial: _profiles.active,
+      self: _profiles.active,
+    );
+    if (name == null) return;
+    await _saveProfiles(_profiles.renamedActive(name));
+  }
+
+  Future<void> _deleteProfile() async {
+    if (!_profiles.canDelete) return;
+    final sure = await confirmDeleteLayout(context, _profiles.active);
+    if (!sure) return;
+    await _saveProfiles(_profiles.removedActive());
   }
 
   Future<void> _loadLastAddress() async {
@@ -221,6 +273,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
             ),
             if (_editing)
               LayoutEditorBar(
+                profileName: _profiles.active,
                 isDefault: _layout.isDefault,
                 onReset: () => _saveLayout(PadLayout.defaults),
                 onDone: () => setState(() => _editing = false),
@@ -236,6 +289,15 @@ class _ControllerScreenState extends State<ControllerScreen> {
                 error: _connection.error,
                 onConnect: _toggleConnection,
                 onScan: _scan,
+                profiles: ProfileMenu(
+                  names: _profiles.names,
+                  active: _profiles.active,
+                  canDelete: _profiles.canDelete,
+                  onSwitch: (name) => _saveProfiles(_profiles.switchedTo(name)),
+                  onNew: _newProfile,
+                  onRename: _renameProfile,
+                  onDelete: _deleteProfile,
+                ),
                 onEditLayout: () => setState(() {
                   _panelOpen = false;
                   _editing = true;

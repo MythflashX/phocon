@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phocon/layout.dart';
 import 'package:phocon/main.dart';
+import 'package:phocon/profiles.dart';
 import 'package:phocon/widgets/analog_stick.dart';
 import 'package:phocon/widgets/dpad.dart';
 import 'package:phocon/widgets/layout_editor.dart';
@@ -14,6 +15,10 @@ Future<void> startApp(WidgetTester tester, {Map<String, Object>? prefs}) async {
   tester.view.physicalSize = const Size(2340, 1080);
   tester.view.devicePixelRatio = 2.75;
   addTearDown(tester.view.reset);
+  // Without this the instance cached by an earlier test is handed back and
+  // the values seeded below are never read — tests then pass alone and
+  // fail together, which is the worst way for them to fail.
+  SharedPreferences.resetStatic();
   SharedPreferences.setMockInitialValues({
     'host': '10.0.0.7',
     'code': '246810',
@@ -30,11 +35,15 @@ Future<void> openEditor(WidgetTester tester) async {
   await tester.pump();
 }
 
-/// The layout as it has been written to storage.
+/// One saved profile holding [layout], as the app stores it.
+String onlyProfile(PadLayout layout) =>
+    LayoutProfiles.initial.replacing(layout).encode();
+
+/// The active layout as it has been written to storage.
 Future<PadLayout> saved() async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
-  return PadLayout.decode(prefs.getString('layout'));
+  return LayoutProfiles.decode(prefs.getString('profiles')).layout;
 }
 
 void main() {
@@ -167,10 +176,17 @@ void main() {
   });
 
   testWidgets('a saved layout is used on the next start', (tester) async {
-    final moved = PadLayout.defaults
-        .with_(ControlId.dpad, const ControlPlacement(0.9, -0.9, 1.4))
-        .encode();
-    await startApp(tester, prefs: {'layout': moved});
+    await startApp(
+      tester,
+      prefs: {
+        'profiles': onlyProfile(
+          PadLayout.defaults.with_(
+            ControlId.dpad,
+            const ControlPlacement(0.9, -0.9, 1.4),
+          ),
+        ),
+      },
+    );
 
     // The D-pad is drawn where the saved layout says, not where the
     // defaults do: top right rather than bottom left.
@@ -215,11 +231,179 @@ void main() {
     // D-pad sitting on a logo looks like a bug rather than a choice.
     // Separate test, not a second start: restarting inside one test reuses
     // the cached preferences.
-    await startApp(tester, prefs: {
-      'layout': PadLayout.defaults
-          .with_(ControlId.dpad, const ControlPlacement(0, 0))
-          .encode(),
-    });
+    await startApp(
+      tester,
+      prefs: {
+        'profiles': onlyProfile(
+          PadLayout.defaults.with_(
+            ControlId.dpad,
+            const ControlPlacement(0, 0),
+          ),
+        ),
+      },
+    );
     expect(find.text('PHOCON'), findsNothing);
+  });
+  testWidgets('a layout saved by milestone 14 is still there after upgrading', (
+    tester,
+  ) async {
+    // The old key held one layout and no profiles. Opening the app must
+    // find it rather than silently reset the pad to the defaults.
+    await startApp(
+      tester,
+      prefs: {
+        'layout': PadLayout.defaults
+            .with_(ControlId.dpad, const ControlPlacement(0.9, -0.9))
+            .encode(),
+      },
+    );
+
+    final screen = tester.getSize(find.byType(MaterialApp));
+    final dpad = tester.getCenter(find.byType(DPad));
+    expect(dpad.dx, greaterThan(screen.width / 2));
+    expect(dpad.dy, lessThan(screen.height / 2));
+  });
+
+  // ------------------------------------------------------- milestone 15
+
+  /// The whole set of profiles as stored.
+  Future<LayoutProfiles> savedProfiles() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    return LayoutProfiles.decode(prefs.getString('profiles'));
+  }
+
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('connection-pill')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('profile-menu')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the panel names the layout in use', (tester) async {
+    await startApp(tester);
+    await tester.tap(find.byKey(const Key('connection-pill')));
+    await tester.pump();
+    expect(find.byKey(const Key('profile-name')), findsOneWidget);
+    expect(find.text(defaultProfileName), findsOneWidget);
+  });
+
+  testWidgets('a new layout is named, starts from this one, and is active', (
+    tester,
+  ) async {
+    await startApp(
+      tester,
+      prefs: {
+        'profiles': onlyProfile(
+          PadLayout.defaults.with_(
+            ControlId.dpad,
+            const ControlPlacement(0.4, 0.4),
+          ),
+        ),
+      },
+    );
+    await openMenu(tester);
+    await tester.tap(find.text('NEW LAYOUT…'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('layout-name')), 'Mario Kart');
+    await tester.tap(find.byKey(const Key('name-save')));
+    await tester.pumpAndSettle();
+
+    final stored = await savedProfiles();
+    expect(stored.names, [defaultProfileName, 'Mario Kart']);
+    expect(stored.active, 'Mario Kart');
+    // Copied from the arrangement that was on screen, not from the defaults.
+    expect(stored.layout[ControlId.dpad], const ControlPlacement(0.4, 0.4));
+    // And it drops straight into the editor, because that is why you made
+    // it — with the panel out of the way, not sitting on top of it.
+    expect(
+      find.byType(EditableControl),
+      findsNWidgets(ControlId.values.length),
+    );
+    expect(find.byKey(const Key('connect')), findsNothing);
+  });
+
+  testWidgets('a layout cannot be given a name already in use', (tester) async {
+    await startApp(tester);
+    await openMenu(tester);
+    await tester.tap(find.text('NEW LAYOUT…'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('layout-name')),
+      defaultProfileName,
+    );
+    await tester.tap(find.byKey(const Key('name-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('There is already a layout called that.'), findsOneWidget);
+    expect((await savedProfiles()).names, [defaultProfileName]);
+
+    await tester.tap(find.byKey(const Key('name-cancel')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('switching layouts redraws the pad and is remembered', (
+    tester,
+  ) async {
+    final two = LayoutProfiles.initial
+        .added(
+          'Kart',
+          PadLayout.defaults.with_(
+            ControlId.dpad,
+            const ControlPlacement(0.9, -0.9),
+          ),
+        )
+        .switchedTo(defaultProfileName);
+    await startApp(tester, prefs: {'profiles': two.encode()});
+
+    final before = tester.getCenter(find.byType(DPad));
+    await openMenu(tester);
+    await tester.tap(find.text('Kart').last);
+    await tester.pumpAndSettle();
+
+    final after = tester.getCenter(find.byType(DPad));
+    expect(after.dx, greaterThan(before.dx));
+    expect(after.dy, lessThan(before.dy));
+    expect((await savedProfiles()).active, 'Kart');
+  });
+
+  testWidgets('deleting asks first, and falls back to another layout', (
+    tester,
+  ) async {
+    final two = LayoutProfiles.initial.added('Kart', PadLayout.defaults);
+    await startApp(tester, prefs: {'profiles': two.encode()});
+
+    await openMenu(tester);
+    await tester.tap(find.text('DELETE'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('delete-cancel')));
+    await tester.pumpAndSettle();
+    expect((await savedProfiles()).names.length, 2); // nothing lost
+
+    await tester.tap(find.byKey(const Key('profile-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('DELETE'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('delete-confirm')));
+    await tester.pumpAndSettle();
+
+    final stored = await savedProfiles();
+    expect(stored.names, [defaultProfileName]);
+    expect(stored.active, defaultProfileName);
+  });
+
+  testWidgets('the editor bar says which layout is being arranged', (
+    tester,
+  ) async {
+    final two = LayoutProfiles.initial.added(
+      'Street Fighter',
+      PadLayout.defaults,
+    );
+    await startApp(tester, prefs: {'profiles': two.encode()});
+    await openEditor(tester);
+    expect(find.byKey(const Key('editing-profile')), findsOneWidget);
+    expect(find.text('STREET FIGHTER'), findsOneWidget);
   });
 }

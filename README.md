@@ -31,6 +31,7 @@ exact application by hand, milestone by milestone.
 | Two phones at once: two devices in `/dev/input`, two controllers in SDL, neither one's buttons on the other's pad | Android emulator + a second client, `tools/sdl2_gamepad_check.py`, automated tests |
 | Scanner: camera opens, previews and decodes; the link it reads fills the three fields | Android emulator (preview and permissions), automated tests of the link format and of the drawn QR decoded back to its modules |
 | The layout editor: controls drag, pinch, clamp at the edge, survive a restart, and stay inert while being moved | Android emulator + automated tests |
+| Several named layouts: made, switched, renamed, deleted; each keeps its own arrangement, and the one in use survives a reinstall | Android emulator + automated tests |
 | No stuck buttons: app killed, app frozen, app backgrounded, receiver stopped | Android emulator + automated tests |
 | Receiver path latency: median 0.32 ms, p95 0.41 ms | `receiver/scripts/measure_latency.py` |
 
@@ -144,9 +145,27 @@ The app remembers the address and the code. If Wi-Fi drops or the receiver resta
 reconnects by itself. Leaving the app releases the controller; returning
 reconnects.
 
+### Saving several layouts
+
+A fighting game and a kart racer want different pads. Open the panel and
+use the **LAYOUT** picker:
+
+- the name of the layout in use, tap to switch between saved ones
+- **NEW LAYOUT…** copies the arrangement on screen under a new name and
+  opens the editor on it
+- **RENAME…** and **DELETE** act on the one in use; the last layout cannot
+  be deleted, because the pad has to be drawn as something
+
+Switching is instant and is remembered, so the pad comes back on the
+layout it was left on. Each layout holds its own positions and sizes;
+editing one never touches the others.
+
+Upgrading from an older version keeps the single layout you had: it
+becomes the first profile, named *Default*.
+
 ### Rearranging the pad
 
-Nobody's thumbs are the same length. Tap the lamp, then **LAYOUT**: every
+Nobody's thumbs are the same length. Tap the lamp, then **ARRANGE**: every
 control gets an outline and a name, and you can
 
 - **drag** any of them anywhere on the screen, and
@@ -187,7 +206,7 @@ gcc ../tools/sdl_gamepad_check.c -o /tmp/sdlcheck $(pkg-config --cflags --libs s
 
 ```sh
 cd receiver && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest   # 159 tests
-cd app && fvm flutter test                                                         # 98 tests
+cd app && fvm flutter test                                                         # 123 tests
 ```
 
 Receiver tests that need `/dev/uinput` are skipped (not passed) where it is
@@ -218,6 +237,7 @@ These need your hardware; the author could not run them.
 | App: *Cannot reach … (Connection refused)* | Receiver not running, or wrong port. |
 | App: *The PC is full: all N controller slots are in use* | Someone is on every pad. Disconnect a phone, or restart the receiver with a higher `--players`. |
 | The app crashes the moment it opens | The APK does not match the phone's CPU. `adb logcat -b crash -d \| grep libflutter` confirms it. Rebuild with `fvm flutter build apk --release` (no `--target-platform`) and reinstall. |
+| A layout will not move a control | It is as wide as the space it sits in. Pinch it smaller first, then drag. |
 | App: *That is not a Phocon code* while scanning | The camera is reading some other QR code. Point it at the square the receiver printed. |
 | Scanning does nothing and the camera is black | Phocon was refused the camera. Allow it in Android Settings → Apps → Phocon → Permissions, or type the three fields instead. |
 | Game ignores the controller | Start the receiver **before** the game; some games only scan at start-up. |

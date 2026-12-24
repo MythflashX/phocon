@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../connection.dart';
 import '../retro.dart';
+import 'profile_menu.dart';
 
 /// Colour and wording of the lamp for each state.
 ({Color colour, String text}) statusLamp(ConnectionStatus status) =>
@@ -150,6 +151,7 @@ class ConnectionPanel extends StatelessWidget {
     required this.onClose,
     this.onScan,
     this.onEditLayout,
+    this.profiles,
   });
 
   final TextEditingController host;
@@ -167,6 +169,10 @@ class ConnectionPanel extends StatelessWidget {
   /// Opens the layout editor. Lives on this panel because it is the one
   /// place that already exists for everything that is not playing.
   final VoidCallback? onEditLayout;
+
+  /// The layout picker, built by the screen that owns the profiles. Null
+  /// where there is nothing to pick from.
+  final ProfileMenu? profiles;
 
   @override
   Widget build(BuildContext context) {
@@ -253,6 +259,28 @@ class ConnectionPanel extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (profiles != null) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Text(
+                          'LAYOUT',
+                          style: Retro.label(9, color: Retro.inkFaint),
+                        ),
+                        const SizedBox(width: 10),
+                        profiles!,
+                        const Spacer(),
+                        if (onEditLayout != null)
+                          _PanelButton(
+                            buttonKey: const Key('edit-layout'),
+                            label: 'ARRANGE',
+                            icon: Icons.open_with,
+                            tone: Retro.shellDeep,
+                            onTap: onEditLayout,
+                          ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Row(
                     children: [
@@ -266,16 +294,6 @@ class ConnectionPanel extends StatelessWidget {
                           maxLines: 2,
                         ),
                       ),
-                      if (onEditLayout != null) ...[
-                        _PanelButton(
-                          buttonKey: const Key('edit-layout'),
-                          label: 'LAYOUT',
-                          icon: Icons.open_with,
-                          tone: Retro.shellDeep,
-                          onTap: onEditLayout,
-                        ),
-                        const SizedBox(width: 10),
-                      ],
                       if (onScan != null) ...[
                         const SizedBox(width: 10),
                         _PanelButton(

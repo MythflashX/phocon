@@ -173,6 +173,7 @@
 #include "chapters/66-two-players.typ"
 #include "chapters/67-a-code-to-scan.typ"
 #include "chapters/68-rearranging.typ"
+#include "chapters/69-layouts-with-names.typ"
 
 #part[Reference]
 #include "chapters/50-glossary.typ"

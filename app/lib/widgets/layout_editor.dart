@@ -122,6 +122,7 @@ class LayoutEditorBar extends StatelessWidget {
     required this.onReset,
     required this.onDone,
     required this.isDefault,
+    required this.profileName,
   });
 
   final VoidCallback onReset;
@@ -129,6 +130,10 @@ class LayoutEditorBar extends StatelessWidget {
 
   /// Nothing has been moved yet, so there is nothing to reset.
   final bool isDefault;
+
+  /// Which layout is being arranged. With several saved, the bar is the
+  /// only thing on screen that says which one these outlines belong to.
+  final String profileName;
 
   @override
   Widget build(BuildContext context) {
@@ -144,8 +149,14 @@ class LayoutEditorBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
+              profileName.toUpperCase(),
+              key: const Key('editing-profile'),
+              style: Retro.label(10, color: Retro.red),
+            ),
+            const SizedBox(width: 12),
+            Text(
               'DRAG TO MOVE · PINCH TO RESIZE',
-              style: Retro.label(9, color: Retro.cream),
+              style: Retro.label(9, color: Retro.cream.withValues(alpha: 0.75)),
             ),
             const SizedBox(width: 16),
             _BarButton(
