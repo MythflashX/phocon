@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phocon-receiver"
-version = "0.1.0"
+version = "0.2.0"
 description = "Linux receiver that turns Phocon phone input into a virtual gamepad"
 license = "MIT"
 requires-python = ">=3.11"

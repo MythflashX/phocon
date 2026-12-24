@@ -25,13 +25,16 @@ exact application by hand, milestone by milestone.
 |---|---|
 | Receiver creates the gamepad; Linux/udev class it as a joystick | `evtest`, `udevadm`, automated tests |
 | SDL 3.4 and SDL 2.32 auto-map all 10 buttons and both sticks with correct labels | `tools/sdl_gamepad_check.c`, `tools/sdl2_gamepad_check.py` |
-| Android app → receiver → gamepad, press and release, all buttons | Android emulator (Pixel 5 image) |
+| Android app → receiver → gamepad: all ten buttons, both sticks, pairing | Android emulator (Android 17 image) |
+| A phone that does not know the pairing code is refused and cannot hold the controller slot | Automated tests against the real receiver process |
 | No stuck buttons: app killed, app frozen, app backgrounded, receiver stopped | Android emulator + automated tests |
 | Receiver path latency: median 0.32 ms, p95 0.41 ms | `receiver/scripts/measure_latency.py` |
 
 **Not yet verified:** a physical phone over real Wi-Fi, and a real game. See
-"Your acceptance test" below. iOS code exists (Flutter) but has never been
-built; that needs a Mac.
+"Your acceptance test" below. The emulator reaches the receiver over the
+host's loopback, so it exercises everything except real Wi-Fi latency and
+touch hardware. iOS code exists (Flutter) but has never been built; that
+needs a Mac.
 
 ---
 
@@ -121,8 +124,8 @@ gcc ../tools/sdl_gamepad_check.c -o /tmp/sdlcheck $(pkg-config --cflags --libs s
 ## Run the tests
 
 ```sh
-cd receiver && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest   # 54 tests
-cd app && fvm flutter test                                                         # 26 tests
+cd receiver && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/pytest   # 119 tests
+cd app && fvm flutter test                                                         # 53 tests
 ```
 
 Receiver tests that need `/dev/uinput` are skipped (not passed) where it is
@@ -174,13 +177,13 @@ The book's debugging reference (Part V) covers more cases.
 ## Repository layout
 
 ```
-receiver/   Python receiver: phocon_receiver/ (server, protocol, gamepad), tests/, scripts/, udev/
+receiver/   Python receiver: phocon_receiver/ (server, protocol, gamepad, pairing), tests/, scripts/, udev/
 app/        Flutter app: lib/ (main, connection, protocol, widgets/), test/
 tools/      SDL 3 (C) and SDL 2 (Python) gamepad checkers
 book/       The Phocon Cookbook (Typst sources; build with book/build.py)
 ```
 
-Each milestone is a git tag (`m1` … `m6`), matching the book's chapters.
+Each milestone is a git tag (`m1` … `m9`), matching the book's chapters.
 
 ## Build the book
 
