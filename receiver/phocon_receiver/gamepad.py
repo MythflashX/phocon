@@ -16,6 +16,10 @@ BUTTON_CODES: dict[str, int] = {
     "down": ecodes.BTN_DPAD_DOWN,
     "left": ecodes.BTN_DPAD_LEFT,
     "right": ecodes.BTN_DPAD_RIGHT,
+    # Milestone 7. SDL reports BTN_START as "start" and BTN_SELECT as "back";
+    # games show them as Start/Select, Menu/View or Options/Share.
+    "start": ecodes.BTN_START,
+    "select": ecodes.BTN_SELECT,
 }
 
 

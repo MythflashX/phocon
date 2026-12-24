@@ -8,6 +8,7 @@ import 'connection.dart';
 import 'protocol.dart';
 import 'widgets/dpad.dart';
 import 'widgets/face_buttons.dart';
+import 'widgets/menu_buttons.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -115,10 +116,12 @@ class _ControllerScreenState extends State<ControllerScreen> {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, box) {
-                    // Each cluster gets the same square, sized to the screen.
+                    // The two thumb clusters get the same square, sized to
+                    // the screen; 0.33 of the width leaves room for the
+                    // Start/Select capsules between them.
                     final size = math.min(
                       box.maxHeight * 0.9,
-                      box.maxWidth * 0.4,
+                      box.maxWidth * 0.33,
                     );
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -126,6 +129,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           DPad(size: size, onChanged: _send),
+                          MenuButtons(size: size * 0.55, onChanged: _send),
                           FaceButtons(size: size, onChanged: _send),
                         ],
                       ),

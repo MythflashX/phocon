@@ -5,7 +5,7 @@ import 'package:phocon/widgets/dpad.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('landscape screen shows the D-pad and all four face buttons', (
+  testWidgets('landscape screen shows the D-pad, face buttons and menu keys', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(2340, 1080);
@@ -16,7 +16,7 @@ void main() {
     await tester.pumpWidget(const PhoconApp());
 
     expect(find.byType(DPad), findsOneWidget);
-    for (final label in ['A', 'B', 'X', 'Y']) {
+    for (final label in ['A', 'B', 'X', 'Y', 'START', 'SELECT']) {
       expect(find.text(label), findsOneWidget);
     }
     expect(find.text('Disconnected'), findsOneWidget);

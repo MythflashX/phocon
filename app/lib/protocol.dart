@@ -12,10 +12,11 @@ const int protocolVersion = 1;
 /// (4000-4999 are reserved for applications by RFC 6455).
 const int closeBusy = 4001;
 
-/// The eight button names the receiver accepts.
+/// The ten button names the receiver accepts.
 const List<String> buttonNames = [
   'a', 'b', 'x', 'y', //
   'up', 'down', 'left', 'right',
+  'start', 'select',
 ];
 
 /// Encodes one press (pressed = true) or release (pressed = false) message.

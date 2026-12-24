@@ -18,8 +18,9 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")  # no window needed
 import pygame  # noqa: E402  (must come after the environment variable)
 from pygame._sdl2 import controller  # noqa: E402
 
-BUTTONS = {0: "a", 1: "b", 2: "x", 3: "y", 11: "dpup", 12: "dpdown"}
-BUTTONS |= {13: "dpleft", 14: "dpright"}
+# SDL2's SDL_GameControllerButton numbering. SDL calls Select "back".
+BUTTONS = {0: "a", 1: "b", 2: "x", 3: "y", 4: "back", 6: "start"}
+BUTTONS |= {11: "dpup", 12: "dpdown", 13: "dpleft", 14: "dpright"}
 
 
 def main() -> None:

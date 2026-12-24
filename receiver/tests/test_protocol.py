@@ -18,7 +18,10 @@ def button(**fields) -> str:
     return json.dumps(message)
 
 
-@pytest.mark.parametrize("name", ["a", "b", "x", "y", "up", "down", "left", "right"])
+@pytest.mark.parametrize(
+    "name",
+    ["a", "b", "x", "y", "up", "down", "left", "right", "start", "select"],
+)
 @pytest.mark.parametrize("pressed", [True, False])
 def test_accepts_every_known_button(name, pressed):
     assert parse_message(button(name=name, pressed=pressed)) == ButtonMessage(
@@ -40,7 +43,7 @@ def test_accepts_every_known_button(name, pressed):
         json.dumps({"type": "button", "pressed": True}),
         json.dumps({"type": "button", "name": "a"}),
         button(extra="field"),
-        button(name="start"),
+        button(name="l1"),
         button(name="A"),
         button(name=""),
         button(name=None),

@@ -17,7 +17,11 @@ void main() {
     });
   });
 
-  test('the phone knows the same eight buttons as the receiver', () {
-    expect(buttonNames, ['a', 'b', 'x', 'y', 'up', 'down', 'left', 'right']);
+  test('the phone knows the same ten buttons as the receiver', () {
+    expect(buttonNames, [
+      'a', 'b', 'x', 'y', //
+      'up', 'down', 'left', 'right',
+      'start', 'select',
+    ]);
   });
 }

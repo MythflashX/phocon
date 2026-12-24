@@ -50,6 +50,23 @@ def test_press_and_release_reach_the_kernel():
         reader.close()
 
 
+def test_start_and_select_reach_the_kernel():
+    """Milestone 7: the two menu keys are ordinary EV_KEY buttons."""
+    with VirtualGamepad() as pad:
+        reader = InputDevice(pad.device_path)
+        pad.set_button("start", True)
+        pad.set_button("start", False)
+        pad.set_button("select", True)
+        pad.set_button("select", False)
+        assert read_key_events(reader, 4) == [
+            (ecodes.BTN_START, 1),
+            (ecodes.BTN_START, 0),
+            (ecodes.BTN_SELECT, 1),
+            (ecodes.BTN_SELECT, 0),
+        ]
+        reader.close()
+
+
 def test_release_all_releases_only_held_buttons():
     with VirtualGamepad() as pad:
         reader = InputDevice(pad.device_path)

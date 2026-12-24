@@ -106,6 +106,40 @@ def test_sigterm_releases_held_buttons_and_exits_cleanly():
     assert "stopped" in receiver.communicate()[0]
 
 
+def test_menu_keys_travel_from_websocket_to_kernel():
+    """Milestone 7, end to end: START and SELECT over the wire, as the app sends them.
+
+    This is the check the author cannot do by hand without a phone.
+    """
+    port = free_port()
+    receiver = start_receiver(port)
+    try:
+        recorder = KeyRecorder(open_gamepad())
+        recorder.start()
+
+        async def press_menu_keys():
+            async with connect(f"ws://127.0.0.1:{port}") as client:
+                assert json.loads(await client.recv())["type"] == "welcome"
+                for name in ("start", "select"):
+                    for pressed in (True, False):
+                        await client.send(
+                            json.dumps(
+                                {"type": "button", "name": name, "pressed": pressed}
+                            )
+                        )
+                await asyncio.sleep(0.3)  # let the events reach the reader
+
+        asyncio.run(press_menu_keys())
+        assert recorder.events == [
+            (ecodes.BTN_START, 1),
+            (ecodes.BTN_START, 0),
+            (ecodes.BTN_SELECT, 1),
+            (ecodes.BTN_SELECT, 0),
+        ]
+    finally:
+        receiver.kill()
+
+
 def test_busy_port_is_reported_without_a_traceback():
     port = free_port()
     with socket.socket() as blocker:

@@ -1,4 +1,8 @@
-// A round controller button that reports press and release, not "tap".
+// A controller button that reports press and release, not "tap".
+//
+// It is a capsule [width] wide and [size] tall. Leaving width out gives a
+// circle, because a capsule whose width equals its height is one: that is how
+// the same widget draws both the round face buttons and the Start/Select pills.
 
 import 'package:flutter/material.dart';
 
@@ -8,6 +12,7 @@ class GameButton extends StatefulWidget {
     required this.label,
     required this.onChanged,
     this.size = 96,
+    this.width,
     this.color = const Color(0xFF2E7D6F),
   });
 
@@ -15,7 +20,12 @@ class GameButton extends StatefulWidget {
 
   /// Called with true when the first finger lands, false when the last one leaves.
   final ValueChanged<bool> onChanged;
+
+  /// Height of the button, and its width unless [width] says otherwise.
   final double size;
+
+  /// Width, for a capsule wider than it is tall. Defaults to [size].
+  final double? width;
   final Color color;
 
   @override
@@ -63,11 +73,11 @@ class _GameButtonState extends State<GameButton> {
         scale: _pressed ? 0.92 : 1,
         duration: const Duration(milliseconds: 50),
         child: Container(
-          width: widget.size,
+          width: widget.width ?? widget.size,
           height: widget.size,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
+            borderRadius: BorderRadius.circular(widget.size / 2),
             color: _pressed
                 ? Color.lerp(widget.color, Colors.white, 0.25)
                 : widget.color,
@@ -76,12 +86,21 @@ class _GameButtonState extends State<GameButton> {
                 ? null
                 : const [BoxShadow(blurRadius: 8, offset: Offset(0, 3))],
           ),
-          child: Text(
-            widget.label,
-            style: TextStyle(
-              fontSize: widget.size * 0.4,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+          // A long label on a narrow capsule ("SELECT") is scaled down to
+          // fit instead of overflowing.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: widget.size * 0.2),
+              child: Text(
+                widget.label,
+                style: TextStyle(
+                  fontSize: widget.size * 0.4,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  letterSpacing: widget.size * 0.02,
+                ),
+              ),
             ),
           ),
         ),
