@@ -114,6 +114,19 @@ fvm flutter run                      # phone connected by USB with USB debugging
 fvm flutter build apk --release      # build/app/outputs/flutter-apk/app-release.apk
 ```
 
+That APK carries native code for all three Android architectures, so it runs
+on any phone. Two ways to make a smaller one, and one trap:
+
+- `--split-per-abi` writes one APK per architecture, around 20-25 MB each
+  instead of 67 MB. Install `app-arm64-v8a-release.apk` on any phone from
+  the last decade. Their version codes are offset by architecture, so
+  installing the universal APK over one of these is refused as a downgrade:
+  uninstall first.
+- `--target-platform android-x64` builds for the emulator only — and
+  **overwrites `app-release.apk` with a build that no phone can run**. It
+  crashes at launch with `Could not find 'libflutter.so'`. Rebuild without
+  the flag before installing on a phone.
+
 The release APK is signed with Flutter's debug key, which is fine for your own
 devices but not for publishing to an app store.
 
@@ -204,6 +217,7 @@ These need your hardware; the author could not run them.
 | App: *No answer from …* | Firewall or different network. Allow TCP 8770 — `sudo ufw allow 8770/tcp`, or on firewalld (Fedora, and Arch with firewalld running) `sudo firewall-cmd --add-port=8770/tcp` and `--permanent --add-port=8770/tcp` to keep it. A phone that pings the PC but cannot open the port is being blocked by the firewall: firewalld's default `public` zone rejects it with "no route to host". Guest Wi-Fi often isolates devices; turn off VPN on the phone. |
 | App: *Cannot reach … (Connection refused)* | Receiver not running, or wrong port. |
 | App: *The PC is full: all N controller slots are in use* | Someone is on every pad. Disconnect a phone, or restart the receiver with a higher `--players`. |
+| The app crashes the moment it opens | The APK does not match the phone's CPU. `adb logcat -b crash -d \| grep libflutter` confirms it. Rebuild with `fvm flutter build apk --release` (no `--target-platform`) and reinstall. |
 | App: *That is not a Phocon code* while scanning | The camera is reading some other QR code. Point it at the square the receiver printed. |
 | Scanning does nothing and the camera is black | Phocon was refused the camera. Allow it in Android Settings → Apps → Phocon → Permissions, or type the three fields instead. |
 | Game ignores the controller | Start the receiver **before** the game; some games only scan at start-up. |
