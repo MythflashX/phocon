@@ -14,11 +14,12 @@ const int protocolVersion = 2;
 const int closeBusy = 4001;
 const int closeUnauthorized = 4002;
 
-/// The ten button names the receiver accepts.
+/// The fourteen button names the receiver accepts.
 const List<String> buttonNames = [
   'a', 'b', 'x', 'y', //
   'up', 'down', 'left', 'right',
   'start', 'select',
+  'l1', 'r1', 'l2', 'r2',
 ];
 
 /// The two stick names the receiver accepts.

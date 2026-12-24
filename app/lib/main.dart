@@ -12,6 +12,7 @@ import 'widgets/connection_panel.dart';
 import 'widgets/dpad.dart';
 import 'widgets/face_buttons.dart';
 import 'widgets/menu_buttons.dart';
+import 'widgets/shoulder_buttons.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -217,16 +218,36 @@ class _ControllerScreenState extends State<ControllerScreen> {
           padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
           child: Stack(
             children: [
+              // The shoulders own the top corners, so the clusters under
+              // them start lower than they would on their own.
+              at(
+                -1,
+                -1,
+                ShoulderButtons(
+                  side: 'l',
+                  size: cluster * 0.62,
+                  onChanged: _send,
+                ),
+              ),
+              at(
+                1,
+                -1,
+                ShoulderButtons(
+                  side: 'r',
+                  size: cluster * 0.62,
+                  onChanged: _send,
+                ),
+              ),
               at(
                 -0.98,
-                -0.86,
+                -0.1,
                 AnalogStick(
                   size: cluster,
                   label: 'L',
                   onChanged: (x, y) => _sendStick('left', x, y),
                 ),
               ),
-              at(0.98, -0.9, FaceButtons(size: cluster, onChanged: _send)),
+              at(0.98, -0.15, FaceButtons(size: cluster, onChanged: _send)),
               at(-0.36, 1, DPad(size: cluster * 1.08, onChanged: _send)),
               at(
                 0.38,
@@ -243,7 +264,7 @@ class _ControllerScreenState extends State<ControllerScreen> {
               // looking unfinished.
               at(
                 0,
-                0.08,
+                -0.05,
                 Text(
                   'PHOCON',
                   style: Retro.label(

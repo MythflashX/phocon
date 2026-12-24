@@ -58,9 +58,7 @@ def start_receiver(port: int) -> subprocess.Popen:
 async def pair(client) -> dict:
     """Send the hello the app sends, and return the receiver's welcome."""
     await client.send(
-        json.dumps(
-            {"type": "hello", "protocol": PROTOCOL_VERSION, "code": TEST_CODE}
-        )
+        json.dumps({"type": "hello", "protocol": PROTOCOL_VERSION, "code": TEST_CODE})
     )
     return json.loads(await client.recv())
 
@@ -156,6 +154,45 @@ def test_menu_keys_travel_from_websocket_to_kernel():
         receiver.kill()
 
 
+def test_shoulders_travel_from_websocket_to_kernel():
+    """Milestone 11, end to end: the four shoulder keys over the wire.
+
+    L2 and R2 are buttons here, and SDL turns them into full-scale trigger
+    axes on the other side; this test checks only the kernel half.
+    """
+    port = free_port()
+    receiver = start_receiver(port)
+    try:
+        recorder = EventRecorder(open_gamepad())
+        recorder.start()
+
+        async def press_shoulders():
+            async with connect(f"ws://127.0.0.1:{port}") as client:
+                assert (await pair(client))["type"] == "welcome"
+                for name in ("l1", "r1", "l2", "r2"):
+                    for pressed in (True, False):
+                        await client.send(
+                            json.dumps(
+                                {"type": "button", "name": name, "pressed": pressed}
+                            )
+                        )
+                await asyncio.sleep(0.3)  # let the events reach the reader
+
+        asyncio.run(press_shoulders())
+        assert recorder.events == [
+            (ecodes.BTN_TL, 1),
+            (ecodes.BTN_TL, 0),
+            (ecodes.BTN_TR, 1),
+            (ecodes.BTN_TR, 0),
+            (ecodes.BTN_TL2, 1),
+            (ecodes.BTN_TL2, 0),
+            (ecodes.BTN_TR2, 1),
+            (ecodes.BTN_TR2, 0),
+        ]
+    finally:
+        receiver.kill()
+
+
 def test_a_stick_is_centred_when_the_phone_disconnects():
     """Milestone 8, end to end: a deflected stick must not survive the phone.
 
@@ -172,9 +209,7 @@ def test_a_stick_is_centred_when_the_phone_disconnects():
             async with connect(f"ws://127.0.0.1:{port}") as client:
                 assert (await pair(client))["type"] == "welcome"
                 await client.send(
-                    json.dumps(
-                        {"type": "stick", "name": "left", "x": -1.0, "y": 0.5}
-                    )
+                    json.dumps({"type": "stick", "name": "left", "x": -1.0, "y": 0.5})
                 )
                 await asyncio.sleep(0.2)
             await asyncio.sleep(0.3)  # the close reaches the receiver

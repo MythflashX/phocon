@@ -40,26 +40,23 @@ class FakeReceiver {
       if (welcome && requiredCode == null) {
         socket.add(jsonEncode({'type': 'welcome', 'protocol': protocol}));
       }
-      socket.listen(
-        (data) {
-          final message = jsonDecode(data as String) as Map<String, dynamic>;
-          if (message['type'] == 'hello') {
-            hello = message;
-            if (requiredCode == null) return;
-            if (message['code'] == requiredCode) {
-              socket.add(jsonEncode({'type': 'welcome', 'protocol': protocol}));
-            } else {
-              socket.add(
-                jsonEncode({'type': 'error', 'message': 'wrong pairing code'}),
-              );
-              socket.close(closeUnauthorized, 'wrong pairing code');
-            }
-            return;
+      socket.listen((data) {
+        final message = jsonDecode(data as String) as Map<String, dynamic>;
+        if (message['type'] == 'hello') {
+          hello = message;
+          if (requiredCode == null) return;
+          if (message['code'] == requiredCode) {
+            socket.add(jsonEncode({'type': 'welcome', 'protocol': protocol}));
+          } else {
+            socket.add(
+              jsonEncode({'type': 'error', 'message': 'wrong pairing code'}),
+            );
+            socket.close(closeUnauthorized, 'wrong pairing code');
           }
-          received.add(message);
-        },
-        onDone: () => closedByPhone++,
-      );
+          return;
+        }
+        received.add(message);
+      }, onDone: () => closedByPhone++);
     });
   }
 
@@ -230,24 +227,26 @@ void main() {
     });
   });
 
-  test('stick positions reach the receiver, and only while connected',
-      () async {
-    final receiver = FakeReceiver();
-    await receiver.start();
-    final connection = fastConnection();
-    addTearDown(receiver.stop);
-    addTearDown(connection.dispose);
+  test(
+    'stick positions reach the receiver, and only while connected',
+    () async {
+      final receiver = FakeReceiver();
+      await receiver.start();
+      final connection = fastConnection();
+      addTearDown(receiver.stop);
+      addTearDown(connection.dispose);
 
-    connection.sendStick('left', 1, 0); // before connecting: dropped
-    await connection.connect('127.0.0.1', receiver.port);
-    await until(() => connection.status == ConnectionStatus.connected);
-    connection.sendStick('left', -0.5, 0.25);
-    await until(() => receiver.received.isNotEmpty);
+      connection.sendStick('left', 1, 0); // before connecting: dropped
+      await connection.connect('127.0.0.1', receiver.port);
+      await until(() => connection.status == ConnectionStatus.connected);
+      connection.sendStick('left', -0.5, 0.25);
+      await until(() => receiver.received.isNotEmpty);
 
-    expect(receiver.received, [
-      {'type': 'stick', 'name': 'left', 'x': -0.5, 'y': 0.25},
-    ]);
-  });
+      expect(receiver.received, [
+        {'type': 'stick', 'name': 'left', 'x': -0.5, 'y': 0.25},
+      ]);
+    },
+  );
 
   test('the phone introduces itself before it presses anything', () async {
     final receiver = FakeReceiver();

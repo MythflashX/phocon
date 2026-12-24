@@ -23,7 +23,18 @@ void main() {
 
     expect(find.byType(DPad), findsOneWidget);
     expect(find.byType(AnalogStick), findsNWidgets(2));
-    for (final label in ['A', 'B', 'X', 'Y', 'START', 'SELECT']) {
+    for (final label in [
+      'A',
+      'B',
+      'X',
+      'Y',
+      'START',
+      'SELECT',
+      'L1',
+      'L2',
+      'R1',
+      'R2',
+    ]) {
       expect(find.text(label), findsOneWidget);
     }
     // A known PC: the controller is whole, with only the status pill over it.
@@ -95,6 +106,8 @@ void main() {
       expect(find.byType(DPad), findsOneWidget, reason: '$screen');
       expect(find.byType(AnalogStick), findsNWidgets(2), reason: '$screen');
       expect(find.text('START'), findsOneWidget, reason: '$screen');
+      expect(find.text('L2'), findsOneWidget, reason: '$screen');
+      expect(find.text('R2'), findsOneWidget, reason: '$screen');
       // The panel opens itself here (nothing is saved), so this also checks
       // that it fits on the smallest screen.
       expect(find.byType(ConnectionPanel), findsOneWidget, reason: '$screen');

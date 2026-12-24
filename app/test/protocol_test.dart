@@ -17,11 +17,12 @@ void main() {
     });
   });
 
-  test('the phone knows the same ten buttons as the receiver', () {
+  test('the phone knows the same fourteen buttons as the receiver', () {
     expect(buttonNames, [
       'a', 'b', 'x', 'y', //
       'up', 'down', 'left', 'right',
       'start', 'select',
+      'l1', 'r1', 'l2', 'r2',
     ]);
   });
 
@@ -55,7 +56,10 @@ void main() {
 
   test('a stick message fits inside the receiver size limit', () {
     // MAX_MESSAGE_BYTES in receiver/phocon_receiver/protocol.py.
-    expect(utf8.encode(stickMessage('right', -0.99, -0.99)).length, lessThan(256));
+    expect(
+      utf8.encode(stickMessage('right', -0.99, -0.99)).length,
+      lessThan(256),
+    );
   });
 
   test('the phone knows the same two sticks as the receiver', () {

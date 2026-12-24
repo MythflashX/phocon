@@ -88,6 +88,26 @@ def test_start_and_select_reach_the_kernel():
         reader.close()
 
 
+def test_the_shoulders_reach_the_kernel():
+    """Milestone 11: bumpers and triggers, as buttons rather than axes."""
+    with VirtualGamepad() as pad:
+        reader = InputDevice(pad.device_path)
+        for name in ("l1", "r1", "l2", "r2"):
+            pad.set_button(name, True)
+            pad.set_button(name, False)
+        assert read_key_events(reader, 8) == [
+            (ecodes.BTN_TL, 1),
+            (ecodes.BTN_TL, 0),
+            (ecodes.BTN_TR, 1),
+            (ecodes.BTN_TR, 0),
+            (ecodes.BTN_TL2, 1),
+            (ecodes.BTN_TL2, 0),
+            (ecodes.BTN_TR2, 1),
+            (ecodes.BTN_TR2, 0),
+        ]
+        reader.close()
+
+
 def test_release_all_releases_only_held_buttons():
     with VirtualGamepad() as pad:
         reader = InputDevice(pad.device_path)

@@ -68,6 +68,6 @@ def load_or_create(path: Path | None = None, *, renew: bool = False) -> str:
 
 
 def grouped(code: str) -> str:
-    """"123456" -> "123 456", which is easier to read off a screen."""
+    """ "123456" -> "123 456", which is easier to read off a screen."""
     half = len(code) // 2
     return f"{code[:half]} {code[half:]}"

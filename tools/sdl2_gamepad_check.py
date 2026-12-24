@@ -20,10 +20,13 @@ from pygame._sdl2 import controller  # noqa: E402
 
 # SDL2's SDL_GameControllerButton numbering. SDL calls Select "back".
 BUTTONS = {0: "a", 1: "b", 2: "x", 3: "y", 4: "back", 6: "start"}
+BUTTONS |= {9: "leftshoulder", 10: "rightshoulder"}
 BUTTONS |= {11: "dpup", 12: "dpdown", 13: "dpleft", 14: "dpright"}
 
-# SDL_GameControllerAxis. 4 and 5 are the triggers, which Phocon does not have.
+# SDL_GameControllerAxis. Phocon's L2 and R2 are buttons on the wire and in
+# the kernel, but SDL presents every trigger as an axis: 0 or full scale.
 AXES = {0: "leftx", 1: "lefty", 2: "rightx", 3: "righty"}
+AXES |= {4: "lefttrigger", 5: "righttrigger"}
 
 
 def main() -> None:

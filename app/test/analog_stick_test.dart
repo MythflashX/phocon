@@ -29,8 +29,14 @@ void main() {
     });
 
     test('up is negative, as it is on the screen and in the kernel', () {
-      expect(stickVector(centre - const Offset(0, 100), size).dy, closeTo(-1, 0.001));
-      expect(stickVector(centre + const Offset(0, 100), size).dy, closeTo(1, 0.001));
+      expect(
+        stickVector(centre - const Offset(0, 100), size).dy,
+        closeTo(-1, 0.001),
+      );
+      expect(
+        stickVector(centre + const Offset(0, 100), size).dy,
+        closeTo(1, 0.001),
+      );
     });
 
     test('deflection grows from zero at the edge of the dead zone', () {
@@ -65,7 +71,9 @@ void main() {
       return reports;
     }
 
-    testWidgets('touching down reports at once, without waiting', (tester) async {
+    testWidgets('touching down reports at once, without waiting', (
+      tester,
+    ) async {
       final reports = await pumpStick(tester);
       final stick = tester.getCenter(find.byType(AnalogStick));
 
@@ -92,7 +100,10 @@ void main() {
       // When the window ends, the newest position goes out, not the queue.
       await tester.pump(const Duration(milliseconds: 16));
       expect(reports, hasLength(2));
-      expect(reports.last.dx, closeTo(stickVector(centre + const Offset(50, 0), size).dx, 0.01));
+      expect(
+        reports.last.dx,
+        closeTo(stickVector(centre + const Offset(50, 0), size).dx, 0.01),
+      );
 
       await finger.up();
       await tester.pumpAndSettle();
@@ -141,16 +152,10 @@ void main() {
     testWidgets('a second finger on the same pad is ignored', (tester) async {
       final reports = await pumpStick(tester);
       final stick = tester.getCenter(find.byType(AnalogStick));
-      final first = await tester.startGesture(
-        stick + nearRim,
-        pointer: 1,
-      );
+      final first = await tester.startGesture(stick + nearRim, pointer: 1);
       reports.clear();
 
-      final second = await tester.startGesture(
-        stick - nearRim,
-        pointer: 2,
-      );
+      final second = await tester.startGesture(stick - nearRim, pointer: 2);
       await second.up();
 
       expect(reports, isEmpty); // the owning finger still holds it right

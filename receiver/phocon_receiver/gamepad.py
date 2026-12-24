@@ -24,6 +24,14 @@ BUTTON_CODES: dict[str, int] = {
     # games show them as Start/Select, Menu/View or Options/Share.
     "start": ecodes.BTN_START,
     "select": ecodes.BTN_SELECT,
+    # Milestone 11, the shoulders. L1/R1 are the bumpers the kernel calls
+    # BTN_TL/BTN_TR; L2/R2 are the triggers, BTN_TL2/BTN_TR2. A real trigger
+    # is an axis that reports how far it is squeezed, but a finger on glass
+    # has no such thing to report, so these four are plain buttons.
+    "l1": ecodes.BTN_TL,
+    "r1": ecodes.BTN_TR,
+    "l2": ecodes.BTN_TL2,
+    "r2": ecodes.BTN_TR2,
 }
 
 # Protocol stick name -> (horizontal axis, vertical axis).

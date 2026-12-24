@@ -21,7 +21,9 @@ void main() {
   testWidgets('each capsule reports its own name', (tester) async {
     final changes = await pumpMenu(tester);
 
-    final start = await tester.startGesture(tester.getCenter(find.text('START')));
+    final start = await tester.startGesture(
+      tester.getCenter(find.text('START')),
+    );
     await start.up();
     final select = await tester.startGesture(
       tester.getCenter(find.text('SELECT')),
@@ -38,10 +40,9 @@ void main() {
 
   testWidgets('the capsules are wider than they are tall', (tester) async {
     await pumpMenu(tester);
-    final size = tester.getSize(find.ancestor(
-      of: find.text('START'),
-      matching: find.byType(Container),
-    ));
+    final size = tester.getSize(
+      find.ancestor(of: find.text('START'), matching: find.byType(Container)),
+    );
     expect(size.width, greaterThan(size.height));
   });
 }
